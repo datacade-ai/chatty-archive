@@ -1,5 +1,5 @@
 from langgraph.graph import START, StateGraph, END
-from src.agents.rag.rag_retriever import RagRetriever
+from src.rag.rag_retrieve import RagRetrieve
 from pydantic_ai import Agent
 from typing import Optional
 from typing_extensions import TypedDict
@@ -28,7 +28,7 @@ async def get_data(state: State):
     """Get data from RAG system and validate/improve the query if needed."""
     logfire.info(f"Processing query for contract information: {state['query']} for organization: {state['organization']}")
     
-    retriever = await RagRetriever.create(state["organization"])
+    retriever = await RagRetrieve.create(state["organization"])
     matches = await retriever.retrieve(state["query"])
     
     description = ""

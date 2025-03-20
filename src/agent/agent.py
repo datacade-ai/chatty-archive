@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from pydantic_ai import Agent, RunContext
-from rag.rag_retriever_agent import get_data_for_organization
+from src.rag.rag_retriever_agent import get_data_for_organization
 
 @dataclass
 class AgentDependencies:

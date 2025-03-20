@@ -3,7 +3,7 @@ from langchain_core.prompts import PromptTemplate
 from langchain_openai import ChatOpenAI
 from langchain_mongodb.retrievers.hybrid_search import MongoDBAtlasHybridSearchRetriever
 
-class RAGRetrieve:
+class RagRetrieve:
     def __init__(self,retriever:MongoDBAtlasHybridSearchRetriever,organization:str):
         self.organization = organization
         self.retriever = retriever

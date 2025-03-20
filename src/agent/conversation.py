@@ -1,39 +1,37 @@
 from uuid import uuid4
 import json
 from pydantic_ai.messages import ModelMessagesTypeAdapter
-from models.message_history import MessagesHistory
-from agent.agent import AgentDependencies, main_agent
-from agent.utils import parse
+from src.models.message_history import MessagesHistory
+from src.agent.agent import AgentDependencies, main_agent
+from src.agent.utils import parse
 from beanie.operators import Set
+from src.agent.models.conversation import Conversation
 
 async def conversation(
-        latest_user_message,
-        organization_id=None,
-        organization_name=None,
-        thread_id=None
+        input: Conversation
     ):
 
-    if (not organization_id or not organization_name) and not thread_id:
+    if (not input.organization_id or not input.organization_name) and not input.thread_id:
         raise ValueError("Organization ID and Organization Name are required if thread_id is not provided")
 
     initial_state = {}
 
-    if not thread_id:
+    if not input.thread_id:
         initial_state["thread_id"] = str(uuid4())
         initial_state["messages"] = []
-        initial_state["latest_user_message"] = latest_user_message
-        initial_state["organization_id"] = organization_id
-        initial_state["organization_name"] = organization_name
+        initial_state["latest_user_message"] = input.latest_user_message
+        initial_state["organization_id"] = input.organization_id
+        initial_state["organization_name"] = input.organization_name
     
     else:
-        historic_state = await MessagesHistory.find_one(MessagesHistory.thread_id == thread_id)
+        historic_state = await MessagesHistory.find_one(MessagesHistory.thread_id == input.thread_id)
         
         if not historic_state:
             raise ValueError("Thread not found")
         
         initial_state["thread_id"] = historic_state.thread_id
         initial_state["messages"] = ModelMessagesTypeAdapter.validate_python(historic_state.messages)
-        initial_state["latest_user_message"] = latest_user_message
+        initial_state["latest_user_message"] = input.latest_user_message
         initial_state["organization_id"] = historic_state.organization_id
         initial_state["organization_name"] = historic_state.organization_name
 
