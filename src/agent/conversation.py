@@ -1,0 +1,85 @@
+from uuid import uuid4
+import json
+from pydantic_ai.messages import ModelMessagesTypeAdapter
+from models.message_history import MessagesHistory
+
+
+async def conversation(
+        latest_user_message,
+        organization_id=None,
+        organization_name=None,
+        thread_id=None
+    ):
+
+    if (not organization_id or not organization_name) and not thread_id:
+        raise ValueError("Organization ID and Organization Name are required if thread_id is not provided")
+
+    initial_state = {}
+
+    if not thread_id:
+        initial_state["thread_id"] = str(uuid4())
+        initial_state["messages"] = []
+        initial_state["latest_user_message"] = latest_user_message
+        initial_state["organization_id"] = organization_id
+        initial_state["organization_name"] = organization_name
+    
+    else:
+        historic_state = await MessagesHistory.find_one(MessagesHistory.thread_id == thread_id)
+        
+        if not historic_state:
+            raise ValueError("Thread not found")
+        
+        initial_state["thread_id"] = historic_state.thread_id
+        initial_state["messages"] = ModelMessagesTypeAdapter.validate_python(historic_state.messages)
+        initial_state["latest_user_message"] = latest_user_message
+        initial_state["organization_id"] = historic_state.organization_id
+        initial_state["organization_name"] = historic_state.organization_name
+
+    deps = AgentDependencies(
+        organization_id=initial_state["organization_id"],
+        organization_name=initial_state["organization_name"]
+    )
+
+    response = await main_agent.run(
+        initial_state["latest_user_message"], 
+        deps=deps,
+        message_history=initial_state["messages"]
+    )
+    messages = json.loads(response.all_messages_json())
+    print(messages)
+    await create_or_update_thread(
+        initial_state["latest_user_message"],
+        initial_state["organization_id"],
+        initial_state["organization_name"],
+        messages,
+        initial_state["thread_id"]
+    )
+    
+    return {
+        "messages": parse(response.all_messages()),
+        "thread_id": initial_state["thread_id"]
+    }
+
+async def create_or_update_thread(
+        latest_user_message,
+        organization_id,
+        organization_name,
+        messages,
+        thread_id
+    ):
+    await MessagesHistory.find_one(MessagesHistory.thread_id == thread_id).upsert(
+        Set({
+            "latest_user_message": latest_user_message,
+            "messages": messages,
+            "organization_id": organization_id,
+            "organization_name": organization_name
+        }),
+        on_insert=MessagesHistory(
+            thread_id=thread_id,
+            latest_user_message=latest_user_message,
+            messages=messages,
+            organization_id=organization_id,
+            organization_name=organization_name
+        )
+    )
+    
