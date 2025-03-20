@@ -2,7 +2,9 @@ from uuid import uuid4
 import json
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from models.message_history import MessagesHistory
-
+from agent.agent import AgentDependencies, main_agent
+from agent.utils import parse
+from beanie.operators import Set
 
 async def conversation(
         latest_user_message,
