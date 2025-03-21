@@ -13,14 +13,8 @@ class MessageCreate(BaseModel):
 def create_message(
     message_data: MessageCreate, 
     message_repository: MessageRepository = Depends(get_message_repository)
-):
-    """Create a new message"""
-    message = Message(
-        text=message_data.text, 
-        channel=message_data.channel
-    )
-    
-    message_repository.create_message(message)
+):    
+    message = message_repository.create_message(message_data.text, message_data.channel)
     
     return message
 
