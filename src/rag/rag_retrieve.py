@@ -2,19 +2,18 @@ from src.common.database import get_hybrid_search_retriever
 from langchain_core.prompts import PromptTemplate
 from langchain_openai import ChatOpenAI
 from langchain_mongodb.retrievers.hybrid_search import MongoDBAtlasHybridSearchRetriever
-
+from typing import List
 class RagRetrieve:
-    def __init__(self,retriever:MongoDBAtlasHybridSearchRetriever,organization:str):
-        self.organization = organization
+    def __init__(self,retriever:MongoDBAtlasHybridSearchRetriever,uuid:List[str]):
+        self.uuid = uuid
         self.retriever = retriever
-        
         self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.3)
 
     @classmethod
-    async def create(cls,organization:str):
-        pre_filter = { "organization": { "$eq":organization } }
+    async def create(cls,uuids:List[str]):
+        pre_filter = { "uuid": { "$in":uuids } }
         retriever = await get_hybrid_search_retriever(pre_filter=pre_filter)
-        return cls(retriever,organization)
+        return cls(retriever,uuids)
 
     def _clean_query(self,query:str):
         prompt = PromptTemplate.from_template("""

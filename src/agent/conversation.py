@@ -6,22 +6,31 @@ from src.agent.agent import AgentDependencies, main_agent
 from src.agent.utils import parse
 from beanie.operators import Set
 from src.agent.models.conversation import Conversation
+from src.common.models.organization import Organization
 
 async def conversation(
         input: Conversation
     ):
 
-    if (not input.organization_id or not input.organization_name) and not input.thread_id:
-        raise ValueError("Organization ID and Organization Name are required if thread_id is not provided")
+    if not input.organization_id and not input.thread_id:
+        raise ValueError("Organization ID or thread_id is required")
 
     initial_state = {}
 
     if not input.thread_id:
+        organization: Organization | None = Organization.find_one_by(id=input.organization_id)
+        
+        if not organization:
+            raise ValueError("Organization not found")
+        if len(input.knowledge_bases) == 0:
+            raise ValueError("Knowledge bases are required")
+        
         initial_state["thread_id"] = str(uuid4())
         initial_state["messages"] = []
         initial_state["latest_user_message"] = input.latest_user_message
         initial_state["organization_id"] = input.organization_id
-        initial_state["organization_name"] = input.organization_name
+        initial_state["organization_name"] = organization.name
+        initial_state["knowledge_bases"] = input.knowledge_bases
     
     else:
         historic_state = await MessagesHistory.find_one(MessagesHistory.thread_id == input.thread_id)
@@ -34,10 +43,13 @@ async def conversation(
         initial_state["latest_user_message"] = input.latest_user_message
         initial_state["organization_id"] = historic_state.organization_id
         initial_state["organization_name"] = historic_state.organization_name
+        initial_state["knowledge_bases"] = historic_state.knowledge_bases
 
     deps = AgentDependencies(
         organization_id=initial_state["organization_id"],
-        organization_name=initial_state["organization_name"]
+        organization_name=initial_state["organization_name"],
+        knowledge_bases=initial_state["knowledge_bases"],
+        agent_id=input.agent_id
     )
 
     response = await main_agent.run(
@@ -52,7 +64,8 @@ async def conversation(
         initial_state["organization_id"],
         initial_state["organization_name"],
         messages,
-        initial_state["thread_id"]
+        initial_state["thread_id"],
+        initial_state["knowledge_bases"]
     )
     
     return {
@@ -65,21 +78,21 @@ async def create_or_update_thread(
         organization_id,
         organization_name,
         messages,
-        thread_id
+        thread_id,
+        knowledge_bases
     ):
     await MessagesHistory.find_one(MessagesHistory.thread_id == thread_id).upsert(
         Set({
             "latest_user_message": latest_user_message,
-            "messages": messages,
-            "organization_id": organization_id,
-            "organization_name": organization_name
+            "messages": messages
         }),
         on_insert=MessagesHistory(
             thread_id=thread_id,
             latest_user_message=latest_user_message,
             messages=messages,
             organization_id=organization_id,
-            organization_name=organization_name
+            organization_name=organization_name,
+            knowledge_bases=knowledge_bases
         )
     )
     
