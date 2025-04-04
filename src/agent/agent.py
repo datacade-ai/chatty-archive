@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 from pydantic_ai import Agent, RunContext
 from src.rag.rag_retriever_agent import get_data_for_organization
-from typing import List
+from typing import List, Optional
 from src.common.models.agents import Agent as AgentModel
+from src.common.models.threads import Thread, Statuses
 
 @dataclass
 class AgentDependencies:
@@ -10,6 +11,8 @@ class AgentDependencies:
     organization_name: str
     knowledge_bases: List[str]
     agent_id: str
+    thread_id: Optional[str] = None
+
 
 main_agent = Agent(
     model="openai:gpt-4o-mini",
@@ -38,4 +41,16 @@ async def get_data(ctx:RunContext[AgentDependencies], question: str) -> str:
     """
     return await get_data_for_organization(ctx.deps.knowledge_bases, question)
 
+@main_agent.tool
+async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> str:
+    """
+    Transfer the conversation to a human. If you are unable to handle it or the user askes you to transfer the conversation to a human.
+    Args:
+        summary: A summary of the conversation. explaining why the user reached out and what the issue is.
+    """
+    thread = Thread.find_one_by(thread_id=ctx.deps.thread_id)
 
+    thread.status = Statuses.HUMAN
+    thread.summary = summary
+    thread.save()
+    return f"Transferred the conversation to a human. Summary: {summary}"

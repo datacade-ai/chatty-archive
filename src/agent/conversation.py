@@ -49,7 +49,8 @@ async def conversation(
         organization_id=initial_state["organization_id"],
         organization_name=initial_state["organization_name"],
         knowledge_bases=initial_state["knowledge_bases"],
-        agent_id=input.agent_id
+        agent_id=input.agent_id,
+        thread_id=initial_state["thread_id"]
     )
 
     response = await main_agent.run(
