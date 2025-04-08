@@ -39,7 +39,7 @@ async def get_data(ctx:RunContext[AgentDependencies], question: str) -> str:
     Always form complete, grammatically correct questions.
     The response will either provide relevant information or indicate if the data is not available.
     """
-    return await get_data_for_organization(ctx.deps.knowledge_bases, question)
+    return await get_data_for_organization(ctx.deps.knowledge_bases, question, ctx.deps.organization_id)
 
 @main_agent.tool
 async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> str:
