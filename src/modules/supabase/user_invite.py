@@ -50,16 +50,11 @@ class UserInvite(SupabaseModel):
     @classmethod
     async def invite_user(cls, email: str, organization_id: str, jwt_token: str) -> dict:
         """Main method to handle user invitation process"""
-        print(f"\n=== Starting invite user process ===")
-        print(f"Inviting {email} to organization {organization_id}")
-
         # Get current user
         current_user = cls.get_user_from_token(jwt_token)
-        print(f"Current user ID: {current_user.id}")
 
         # Verify organization ownership
         if not cls.verify_owner(current_user.id, organization_id):
-            print(f"Error: User {current_user.id} is not an owner of organization {organization_id}")
             raise HTTPException(
                 status_code=403,
                 detail="Unauthorized: Only organization owners can invite users"
@@ -67,7 +62,6 @@ class UserInvite(SupabaseModel):
 
         # Check if user already exists
         if cls.check_existing_member(email, organization_id):
-            print(f"Error: User {email} is already a member of organization {organization_id}")
             raise HTTPException(
                 status_code=400,
                 detail="User is already a member of this organization"
@@ -75,7 +69,6 @@ class UserInvite(SupabaseModel):
 
         # Send invitation
         try:
-            print(f"Sending invitation to {email}")
             invite_response = client.auth.admin.invite_user_by_email(
                 email=email,
                 options={
@@ -86,8 +79,6 @@ class UserInvite(SupabaseModel):
                     }
                 }
             )
-            print(f"Invitation sent successfully")
-            print("=== Invite user process completed ===\n")
             
             return {
                 "success": True,
@@ -95,7 +86,6 @@ class UserInvite(SupabaseModel):
             }
             
         except Exception as e:
-            print(f"Error sending invitation: {str(e)}")
             raise HTTPException(
                 status_code=400,
                 detail=f"Failed to send invitation: {str(e)}"
