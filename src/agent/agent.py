@@ -1,11 +1,18 @@
 from dataclasses import dataclass
 from pydantic_ai import Agent, RunContext
 from src.rag.rag_retriever_agent import get_data_for_organization
+from typing import List, Optional
+from src.common.models.agents import Agent as AgentModel
+from src.common.models.threads import Thread, Statuses
 
 @dataclass
 class AgentDependencies:
-    organization_id: str
+    organization_id: int
     organization_name: str
+    knowledge_bases: List[str]
+    agent_id: str
+    thread_id: Optional[str] = None
+
 
 main_agent = Agent(
     model="openai:gpt-4o-mini",
@@ -14,29 +21,36 @@ main_agent = Agent(
 
 @main_agent.system_prompt
 def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
-    return (
-        "You are a helpful legal assistant helping the client read a contract and answer their questions.\n"
-        f"You have access to {ctx.deps.organization_name}'s contract data through the tool.\n"
-        "When using the tool, follow these guidelines:\n"
-        "1. Always form complete, grammatically correct questions\n"
-        "2. Ask specific questions about contract terms, clauses, or details\n"
-        "3. Never just send keywords or company names\n"
-        "4. Frame questions from a legal perspective\n\n"
-        "Example good questions:\n"
-        "- What are the payment terms specified in the contract?\n"
-        "- What is the duration or term length of this contract?\n"
-        "- What are the termination clauses in this contract?\n\n"
-        "If the data is not available in the first attempt, try to rephrase your question to be more specific "
-        "about what contract information you're looking for."
-    )
+    agent = AgentModel.find_one_by(id=ctx.deps.agent_id)
+    print(agent)
+    componants = [
+        agent.main_prompt if agent.main_prompt else "",
+        agent.special_instructions if agent.special_instructions else "",
+        agent.welcome_message if agent.welcome_message else "",
+
+        "To answer questions about the knowledge base, use provided tool and ask for specific questions.",
+    ]
+    return "\n".join(componants)
 
 @main_agent.tool
 async def get_data(ctx:RunContext[AgentDependencies], question: str) -> str:
     """
-    Ask specific questions about the contract terms, conditions, clauses, or details.
+    Ask specific questions about the knowledge base.
     Always form complete, grammatically correct questions.
-    The response will either provide relevant contract information or indicate if the data is not available.
+    The response will either provide relevant information or indicate if the data is not available.
     """
-    return await get_data_for_organization(ctx.deps.organization_id, question)
+    return await get_data_for_organization(ctx.deps.knowledge_bases, question, ctx.deps.organization_id)
 
+@main_agent.tool
+async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> str:
+    """
+    Transfer the conversation to a human. If you are unable to handle it or the user askes you to transfer the conversation to a human.
+    Args:
+        summary: A summary of the conversation. explaining why the user reached out and what the issue is.
+    """
+    thread = Thread.find_one_by(thread_id=ctx.deps.thread_id)
 
+    thread.status = Statuses.HUMAN
+    thread.summary = summary
+    thread.save()
+    return f"Transferred the conversation to a human. Summary: {summary}"

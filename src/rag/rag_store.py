@@ -9,14 +9,14 @@ from typing import List
 import fitz
 from langchain_core.prompts import PromptTemplate
 from langchain_mongodb.vectorstores import MongoDBAtlasVectorSearch
-
+from pydantic_ai import Agent
 class RAGStore:
   def __init__(self, metadata:dict = {}, vector_store:MongoDBAtlasVectorSearch=None):
     self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.3)
     self.metadata = metadata
     self.embeddings_model = OpenAIEmbeddings(model="text-embedding-3-large")
     self.vector_store = vector_store  # Accept vector_store as parameter
-    self.document_splits = []
+    self.document_splits:List[Document] = []
   
   @classmethod
   async def create(cls, metadata:dict = {}):
@@ -105,3 +105,19 @@ class RAGStore:
   async def load_documents(self):
     uuids = [str(uuid4()) for _ in range(len(self.document_splits))]
     await self.vector_store.aadd_documents(documents=self.document_splits, ids=uuids)
+
+    agent = Agent(
+      model="openai:gpt-4o-mini",
+      system_prompt=(
+        "You are a helpful assistant that summarizes documents given in a short single sussinct summary of the documents."
+        "The summary should be no more than 100 words."
+        "The summary should be in the same language as the documents."
+        ),
+      )
+    splits_string = "\n\n".join([doc.page_content for doc in self.document_splits])
+
+    summary = await agent.run(
+      user_prompt=f"Summarize the following documents: {splits_string}"
+    )
+
+    return summary
