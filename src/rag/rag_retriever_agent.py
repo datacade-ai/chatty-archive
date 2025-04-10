@@ -30,7 +30,6 @@ class State(TypedDict):
 
 async def get_data(state: State):
     """Get data from RAG system and validate/improve the query if needed."""
-    logfire.info(f"Processing query for contract information: {state['query']} for organization: {state['organization']}")
     
     retriever = await RagRetrieve.create(state["knowledge_bases"])
     matches:List[Document] =  retriever.retrieve(state["query"])
@@ -110,14 +109,13 @@ async def end_or_continue(state: State):
     else:
         return "continue"
 
-async def get_data_for_organization(knowledge_bases:List[str], query:str, organization:str):
+async def get_data_for_organization(knowledge_bases:List[str], query:str):
     state = State({
         "query": query,
         "description": "",
         "end": False,
         "count": 0,
-        "knowledge_bases": knowledge_bases,
-        "organization": organization
+        "knowledge_bases": knowledge_bases
     })
 
     graph = StateGraph(State)
