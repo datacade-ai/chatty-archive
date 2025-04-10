@@ -4,8 +4,8 @@ from src.rag.rag_retriever_agent import get_data_for_organization
 from typing import List, Optional
 from src.common.models.agents import Agent as AgentModel
 from src.common.models.threads import Thread, Statuses
-from src.agents.shopify.shopify_composio_agent import execute_shopify_task
-
+from src.agents.shopify.shopify_composio_agent import execute_composio_task
+from src.modules.composio.shopify_composio_integration import ShopifyStore
 @dataclass
 class AgentDependencies:
     organization_id: int
@@ -23,16 +23,15 @@ main_agent = Agent(
 @main_agent.system_prompt
 def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
     agent = AgentModel.find_one_by(id=ctx.deps.agent_id)
-    print(agent)
+    agent_attributes =  ShopifyStore.get_store_by_entity_id(ctx.deps.agent_id)
+
     componants = [
         agent.main_prompt if agent.main_prompt else "",
         agent.special_instructions if agent.special_instructions else "",
         agent.welcome_message if agent.welcome_message else "",
         "Identify the user's intent and use the appropriate tool.",
         "To answer questions about the knowledge base, use provided tool and ask for specific questions.",
-        """
-        If the user's query is related to their Shopify store (e-commerce), use the shopify_action tool for operations like product listings, order management, inventory updates, or customer information. use previous messages to construct a task if it make sense.
-        """
+        "The Agent has access to the following tools: " + ", ".join(agent_attributes.apps) + " Form a specific task based on the user's query and use the composio tools to execute the task."
     ]
     return "\n".join(componants)
 
@@ -60,53 +59,54 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
     return f"Transferred the conversation to a human. Summary: {summary}"
 
 @main_agent.tool
-async def shopify_action(ctx: RunContext[AgentDependencies], task: str) -> str:
+async def composio_tools(ctx: RunContext[AgentDependencies], task: str, app: str) -> str:
     """
-    Execute Shopify store operations via Composio.
-    
+    Execute operations via Composio for any supported app.
+
     Use this tool when the user asks about:
-    - Creating or managing orders
-    - Checking product information or inventory
-    - Getting customer data
-    - Any other Shopify store-related tasks
-    
+    - Performing specific operations related to an app
+    - Managing data or resources within the app
+    - Retrieving information or executing tasks specific to the app
+
     When using this tool:
-    1. Identify the specific Shopify operation needed
+    1. Identify the specific operation needed for the app
     2. Create a clear, concise task description with only essential information
     3. Do not include explanations or unnecessary context in the task parameter
-    4. If the user asks for order details, ask for the order id if not available .
-    
+    4. Ensure the app name is specified to direct the task to the correct toolset
+
     Args:
-        task: A clear, concise description of the Shopify operation to perform.
+        task: A clear, concise description of the operation to perform.
               Include only essential details needed for the operation.
-    
+        app: The name of the app for which the task is being executed.
+
     Examples of good task descriptions:
-    - "Get a list of all products in the store"
-    - "Create order for 2 blue t-shirts for John Smith shipping to 123 Main St, New York"
-    - "Update inventory for product SKU-12345 to 25 units"
-    - "Get details for product 'Summer Collection T-shirt'"
-    - "Get order details for order 1001"
-    
-    Do not include unnecessary explanations in the task - focus only on the specific Shopify operation.
+    - "Get a list of all events in the calendar app"
+    - "Create a new contact in the CRM app with name John Doe and email redacted@example.invalid"
+    - "Update inventory for product SKU-12345 to 25 units in the e-commerce app"
+    - "Get details for project 'Q1 Marketing Campaign' in the project management app"
+    - "Retrieve transaction history for account 1001 in the finance app"
+
+    Do not include unnecessary explanations in the task - focus only on the specific operation for the app.
     """
     try:
-        print(f"[SHOPIFY ACTION] Starting Shopify task execution for org: {ctx.deps.organization_id}")
-        print(f"[SHOPIFY ACTION] Task: {task}")
+        print(f"[COMPOSIO ACTION] Starting Shopify task execution for org: {ctx.deps.organization_id}")
+        print(f"[COMPOSIO ACTION] Task: {task}")
         
         # Just pass the organization_id and task directly
-        response = execute_shopify_task(
+        response = execute_composio_task(
             entity_id=ctx.deps.agent_id, 
-            task=task
+            task=task,
+            app=app
         )
         
-        print(f"[SHOPIFY ACTION] Response received: {response}")
+        print(f"[COMPOSIO ACTION] Response received: {response}")
         
         # Return the output
         result = response.get("output", "Task executed successfully")
-        print(f"[SHOPIFY ACTION] Returning result: {result[:100]}...")
+        print(f"[COMPOSIO ACTION] Returning result: {result[:100]}...")
         return result
         
     except Exception as e:
         error_message = f"Error executing Shopify task: {str(e)}"
-        print(f"[SHOPIFY ACTION] ERROR: {error_message}")
+        print(f"[COMPOSIO ACTION] ERROR: {error_message}")
         return error_message
