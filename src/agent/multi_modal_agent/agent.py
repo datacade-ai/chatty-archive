@@ -22,7 +22,7 @@ main_agent = Agent(
 
 @main_agent.system_prompt(dynamic=True)
 def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
-    agent = AgentModel.find_one_by(id=ctx.deps.agent_id)
+    agent = AgentModel.find_one_by(id="REDACTED")
     
     componants = [
         agent.main_prompt if agent.main_prompt else "",
@@ -51,6 +51,9 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
         summary: A summary of the conversation. explaining why the user reached out and what the issue is.
     """
     thread = Thread.find_one_by(thread_id=ctx.deps.thread_id)
+    
+    if not thread:
+        return 
 
     thread.status = Statuses.HUMAN
     thread.summary = summary

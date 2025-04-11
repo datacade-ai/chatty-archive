@@ -7,7 +7,7 @@ class MultiModalAgentState(TypedDict):
     thread_id: str
     messages:List[ModelMessage]
     latest_user_message:str
-    
+    tool_response:List[ModelMessage]
     memory_context:str
     workflow:str
     past_conversation_summary:str

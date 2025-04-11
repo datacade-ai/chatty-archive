@@ -52,6 +52,9 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
         summary: A summary of the conversation. explaining why the user reached out and what the issue is.
     """
     thread = Thread.find_one_by(thread_id=ctx.deps.thread_id)
+    
+    if not thread:
+        return 
 
     thread.status = Statuses.HUMAN
     thread.summary = summary

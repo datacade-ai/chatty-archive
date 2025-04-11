@@ -8,7 +8,9 @@ from uuid import uuid4
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from src.agent.utils import parse
 from src.agent.multi_modal_agent.agent import main_agent, AgentDependencies
+from src.agents.shopify.shopify_composio_agent import composio_agent , AgentDependencies as ComposioAgentDependencies
 from beanie.operators import Set
+from src.modules.composio.shopify_composio_integration import ShopifyStore
 
 async def check_thread_exists(state: MultiModalAgentState):
     if not state.get("thread_id"):
@@ -74,6 +76,24 @@ async def conversation_node(state: MultiModalAgentState):
 
     return {
         "messages": agent.all_messages()
+    }
+
+async def composio_node(state: MultiModalAgentState):
+    store = ShopifyStore.get_store_by_entity_id(state.get("agent_id"))
+    deps = ComposioAgentDependencies(
+        agent_id=state.get("agent_id"),
+        organization_id=state.get("organization_id"),
+        apps=store.apps
+    )
+
+    agent = await composio_agent.run(
+        user_prompt=state.get("latest_user_message"),
+        deps=deps,
+        message_history=state.get("messages")
+    )
+    
+    return {
+        "tool_response": agent.all_messages()
     }
 
     
