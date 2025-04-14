@@ -9,7 +9,6 @@ from src.agent.multi_modal_agent.nodes import (
     audio_node,
     summarize_conversation_node,
     check_thread_exists,
-    composio_node,
     save_thread_node
 )
 from src.agent.multi_modal_agent.edge import (
@@ -26,7 +25,6 @@ def graph_builder() -> StateGraph:
     g.add_node("router_node", router_node)
     g.add_node("memory_injection_node", memory_injection_node)
     g.add_node("conversation_node", conversation_node)
-    g.add_node("composio_node", composio_node)
     g.add_node("image_node", image_node)
     g.add_node("audio_node", audio_node)
     g.add_node("save_thread_node", save_thread_node)
@@ -46,8 +44,7 @@ def graph_builder() -> StateGraph:
     g.add_conditional_edges("memory_injection_node", select_workflow)
 
     # Check for summarization after any response
-    g.add_edge("conversation_node", "composio_node")
-    g.add_conditional_edges("composio_node", should_summarize_conversation)
+    g.add_conditional_edges("conversation_node", should_summarize_conversation)
     g.add_conditional_edges("image_node", should_summarize_conversation)
     g.add_conditional_edges("audio_node", should_summarize_conversation)
     g.add_edge("summarize_conversation_node", "save_thread_node")

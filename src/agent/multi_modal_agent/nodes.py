@@ -8,7 +8,6 @@ from uuid import uuid4
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from src.agent.utils import parse
 from src.agent.multi_modal_agent.agent import main_agent, AgentDependencies
-from src.agents.shopify.composio_agent import composio_agent , AgentDependencies as ComposioAgentDependencies
 from beanie.operators import Set
 from src.common.models.composio_integration import ComposioIntegration
 
@@ -56,16 +55,18 @@ async def router_node(state: MultiModalAgentState):
     conversation = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parse(state["messages"])])
 
     result = await agent.run(f"Based on this conversation, determine the appropriate workflow to use:\n{conversation}")
-    print("Routing user to",result.data)
+
     return {"workflow": result.data}
 
 async def conversation_node(state: MultiModalAgentState):
+    store = ComposioIntegration.get_store_by_entity_id(state.get("agent_id"))
     deps = AgentDependencies(
         knowledge_bases=state.get("knowledge_bases"),
         agent_id=state.get("agent_id"),
         thread_id=state.get("thread_id"),
         memory_context=state.get("memory_context"),
-        past_conversation_summary=state.get("past_conversation_summary")
+        past_conversation_summary=state.get("past_conversation_summary"),
+        available_actions=store.apps if store else []
     )
 
     agent = await main_agent.run(
@@ -77,27 +78,6 @@ async def conversation_node(state: MultiModalAgentState):
     return {
         "messages": agent.all_messages()
     }
-
-async def composio_node(state: MultiModalAgentState):
-    store = ComposioIntegration.get_store_by_entity_id(state.get("agent_id"))
-    deps = ComposioAgentDependencies(
-        agent_id=state.get("agent_id"),
-        organization_id=state.get("organization_id"),
-        apps=store.apps if store else [],
-        memory_context=state.get("memory_context"),
-        past_conversation_summary=state.get("past_conversation_summary")
-    )
-
-    agent = await composio_agent.run(
-        user_prompt=state.get("latest_user_message"),
-        deps=deps,
-        message_history=state.get("messages")
-    )
-    
-    return {
-        "tool_response": agent.data
-    }
-
     
 def audio_node(state: MultiModalAgentState):
     print("Audio node")
