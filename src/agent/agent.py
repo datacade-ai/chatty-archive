@@ -3,9 +3,11 @@ from pydantic_ai import Agent, RunContext
 from src.rag.rag_retriever_agent import get_data_for_organization
 from typing import List, Optional
 from src.common.models.agents import Agent as AgentModel
-from src.common.models.threads import Thread, Statuses
+from src.common.models.conversations import Conversations, Statuses
 from src.agents.shopify.shopify_composio_agent import execute_composio_task
 from src.modules.composio.shopify_composio_integration import ShopifyStore
+from pydantic_ai.exceptions import ModelRetry
+
 @dataclass
 class AgentDependencies:
     organization_id: int
@@ -51,7 +53,7 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
     Args:
         summary: A summary of the conversation. explaining why the user reached out and what the issue is.
     """
-    thread = Thread.find_one_by(thread_id=ctx.deps.thread_id)
+    thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
     
     if not thread:
         return 
@@ -61,7 +63,7 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
     thread.save()
     return f"Transferred the conversation to a human. Summary: {summary}"
 
-@main_agent.tool
+@main_agent.tool(retries=3)
 async def composio_tools(ctx: RunContext[AgentDependencies], task: str, app: str) -> str:
     """
     Execute operations via Composio for any supported app.
@@ -112,4 +114,4 @@ async def composio_tools(ctx: RunContext[AgentDependencies], task: str, app: str
     except Exception as e:
         error_message = f"Error executing Shopify task: {str(e)}"
         print(f"[COMPOSIO ACTION] ERROR: {error_message}")
-        return error_message
+        raise ModelRetry(error_message)

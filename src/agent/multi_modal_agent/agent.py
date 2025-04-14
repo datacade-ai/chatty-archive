@@ -3,7 +3,7 @@ from pydantic_ai import Agent, RunContext
 from src.rag.rag_retriever_agent import get_data_for_organization
 from typing import List, Optional
 from src.common.models.agents import Agent as AgentModel
-from src.common.models.threads import Thread, Statuses
+from src.common.models.conversations import Conversations, Statuses
 
 @dataclass
 class AgentDependencies:
@@ -50,7 +50,7 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
     Args:
         summary: A summary of the conversation. explaining why the user reached out and what the issue is.
     """
-    thread = Thread.find_one_by(thread_id=ctx.deps.thread_id)
+    thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
     
     if not thread:
         return 
