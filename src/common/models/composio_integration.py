@@ -4,6 +4,7 @@ import logfire
 
 class ComposioIntegration(SupabaseModel):
     __table__ = 'composio_integration'
+    id: int
     composio_entity_id: str
     apps: List[str]  
     
