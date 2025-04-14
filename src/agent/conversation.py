@@ -18,7 +18,6 @@ async def conversation(
     initial_state = {}
 
     if not input.thread_id:
-        print("input.organization_id->",input)
         organization: Organization | None = Organization.find_one_by(id=input.organization_id)
         
         if not organization:
