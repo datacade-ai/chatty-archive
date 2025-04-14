@@ -1,18 +1,26 @@
 from src.common.model import SupabaseModel
-from typing import List
+from typing import List, Optional
 import logfire
 
 class ComposioIntegration(SupabaseModel):
     __table__ = 'composio_integration'
-    id: int
+    id: Optional[int] = None
     composio_entity_id: str
     apps: List[str]  
     
     @classmethod
     def save_store(cls, agent_id: str, apps: List[str]):
         """Insert or update a Shopify store record in the database"""
-        store = cls(composio_entity_id=agent_id, apps=apps)
-        store.save()
+        store = cls(
+            composio_entity_id=agent_id,
+            apps=apps,
+        )
+        store.save_fields(
+            {
+                "composio_entity_id": store.composio_entity_id,
+                "apps": store.apps
+            }
+        )
         return store
 
     @classmethod
