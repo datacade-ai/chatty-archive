@@ -22,7 +22,7 @@ main_agent = Agent(
 
 @main_agent.system_prompt(dynamic=True)
 def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
-    agent = AgentModel.find_one_by(id="REDACTED")
+    agent = AgentModel.find_one_by(id=ctx.deps.agent_id)
     
     componants = [
         agent.main_prompt if agent.main_prompt else "",

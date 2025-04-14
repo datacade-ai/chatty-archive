@@ -83,7 +83,7 @@ async def composio_node(state: MultiModalAgentState):
     deps = ComposioAgentDependencies(
         agent_id=state.get("agent_id"),
         organization_id=state.get("organization_id"),
-        apps=store.apps,
+        apps=store.apps if store else [],
         memory_context=state.get("memory_context"),
         past_conversation_summary=state.get("past_conversation_summary")
     )
