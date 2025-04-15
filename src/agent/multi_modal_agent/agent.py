@@ -69,7 +69,7 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
 @main_agent.tool
 async def composio_tool(ctx:RunContext[AgentDependencies],task:str):
     """
-    Use this tool to perform actions on the composio platform.
+    Use this tool to perform actions on the composio platform. you must pass in complete information. 
     Args:
         task: The task to perform on the composio platform. be specific about the task.
     """
