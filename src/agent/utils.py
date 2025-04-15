@@ -1,7 +1,7 @@
 from typing import List
 from pydantic_ai.messages import ModelMessage
 
-def parse(messages_history: List[ModelMessage]):
+def parse(messages_history: List[ModelMessage]) -> dict:
     clean_messages = []
     for message in messages_history:
         for part in message.parts:

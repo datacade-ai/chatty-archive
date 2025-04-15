@@ -1,0 +1,91 @@
+from dataclasses import dataclass
+from pydantic_ai import Agent, RunContext
+from src.rag.rag_retriever_agent import get_data_for_organization
+from typing import List, Optional
+from src.common.models.agents import Agent as AgentModel
+from src.common.models.conversations import Conversations, Statuses
+from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
+from datetime import datetime
+from src.agents.shopify.composio_agent import composio_agent
+from src.agents.shopify.composio_agent import AgentDependencies as ComposioAgentDependencies
+
+
+@dataclass
+class AgentDependencies:
+    knowledge_bases: List[str]
+    agent_id: str
+    thread_id: Optional[str] = None
+    organizationId: Optional[str] = None
+    past_conversation_summary: Optional[str] = None
+    memory_context: Optional[str] = None
+    available_actions: Optional[List[str]] = None
+
+main_agent = Agent(
+    model="openai:gpt-4o-mini",
+    deps_type=AgentDependencies
+)
+
+@main_agent.system_prompt(dynamic=True)
+def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
+    agent = AgentModel.find_one_by(id=ctx.deps.agent_id)
+    print(ctx.deps.available_actions)
+    return MAIN_PROMPT.format(
+        current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
+        main_prompt=agent.main_prompt if agent.main_prompt else "",
+        special_instructions=agent.special_instructions if agent.special_instructions else "",
+        welcome_message=agent.welcome_message if agent.welcome_message else "",
+        available_actions=ctx.deps.available_actions if ctx.deps.available_actions else "No available actions found",
+        memory_context=ctx.deps.memory_context if ctx.deps.memory_context else "No relevant memories found",
+        past_conversation_summary=ctx.deps.past_conversation_summary if ctx.deps.past_conversation_summary else "No past conversation summary found",
+    )
+
+@main_agent.tool
+async def get_data(ctx:RunContext[AgentDependencies], question: str) -> str:
+    """
+    Ask specific questions about the knowledge base.
+    Always form complete, grammatically correct questions.
+    The response will either provide relevant information or indicate if the data is not available.
+    """
+    return await get_data_for_organization(ctx.deps.knowledge_bases, question)
+
+@main_agent.tool
+async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> str:
+    """
+    Transfer the conversation to a human. If you are unable to handle it or the user askes you to transfer the conversation to a human.
+    Args:
+        summary: A summary of the conversation. explaining why the user reached out and what the issue is.
+    """
+    thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
+    
+    if not thread:
+        return 
+
+    thread.status = Statuses.HUMAN
+    thread.summary = summary
+    thread.save()
+    return f"Transferred the conversation to a human. Summary: {summary}"
+
+
+@main_agent.tool
+async def composio_tool(ctx:RunContext[AgentDependencies],task:str):
+    """
+    Use this tool to perform actions on the composio platform. you must pass in complete information. 
+    Args:
+        task: The task to perform on the composio platform. be specific about the task.
+    """
+
+    deps = ComposioAgentDependencies(
+        agent_id=ctx.deps.agent_id,
+        organization_id=ctx.deps.organizationId,
+        apps=ctx.deps.available_actions,
+        memory_context=ctx.deps.memory_context,
+        past_conversation_summary=ctx.deps.past_conversation_summary
+    )
+
+    agent = await composio_agent.run(
+        user_prompt=task,
+        deps=deps
+    )
+    
+    return agent.all_messages()
+

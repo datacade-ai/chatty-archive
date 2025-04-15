@@ -5,17 +5,20 @@ from typing import Optional
 
 class Statuses(str,Enum):
     AI:str = "AI"
-    HUMAN:str = "HUMAN"
+    HUMAN:str = "human"
 
     def __str__(self):
         return self.value
 
-class Thread(SupabaseModel):
-    __table__ = "threads"
-    id:int
+class Conversations(SupabaseModel):
+    __table__ = "conversations"
+    id:str
     created_at:str
+    updated_at:str
+
     thread_id:str
     status:Statuses
+    organization_id:str
     summary:Optional[str] = None
 
     class Config:
