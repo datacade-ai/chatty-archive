@@ -66,11 +66,11 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
 
 
 @main_agent.tool
-async def composio_tool(ctx:RunContext[AgentDependencies],task:str, app:str):
+async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, app:str):
     """
-    Use this tool to perform actions on the composio platform. you must pass in complete information. 
+    This is your tool assistant. You can give it a task and an app it will guide you on how to sucessfully perform the task.
     Args:
-        task: The task to perform on the composio platform. be specific about the task.
+        prompt: The prompt you are passing to the tool calling assistant.
         app: The app to perform the task on.
     """
 
@@ -79,12 +79,12 @@ async def composio_tool(ctx:RunContext[AgentDependencies],task:str, app:str):
         apps=ctx.deps.available_actions,
         memory_context=ctx.deps.memory_context,
         past_conversation_summary=ctx.deps.past_conversation_summary,
-        task=task,
+        task =prompt,
         app=app,
         thread_id=ctx.deps.thread_id
     )
 
-    result = composio_graph.invoke(deps)
-    
-    return result
+    result = await composio_graph.ainvoke(deps)
+
+    return result.get("messages")[-1].content
 

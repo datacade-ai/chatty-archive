@@ -2,11 +2,13 @@ from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph, START, END, MessagesState
 from composio_langchain import ComposioToolSet
 from langchain_core.messages import ToolMessage
-from langchain_community.chat_message_histories import MongoDBChatMessageHistory
-from variables import MONGO_CONNECTION_STRING
 from datetime import datetime
 from composio.client.enums.action import Action
 import logfire
+from src.agent.multi_modal_agent.prompts import TASK_PROMPTS
+from src.models.tool_history import ToolHistory
+from beanie.operators import Set
+from langchain_core.messages import HumanMessage, SystemMessage
 
 
 class AgentDependencies(MessagesState):
@@ -17,13 +19,53 @@ class AgentDependencies(MessagesState):
     task: str
     thread_id: str
 
-def get_thread_history(thread_id: str):
-    return MongoDBChatMessageHistory(
-        connection_string=MONGO_CONNECTION_STRING,
-        session_id=thread_id,
-        database_name="chat_history",
-        collection_name="message_store"
+async def check_thread_exists(state: AgentDependencies):
+    messages_history = await ToolHistory.find_one(ToolHistory.thread_id == state.get("thread_id"))
+    
+    if not messages_history:
+        system_prompt = get_system_prompt(state.get("app"))
+        system_message = SystemMessage(content=system_prompt)
+        return { "messages": [system_message] }
+
+    
+    return {
+        "messages": messages_history.messages,
+    }
+
+
+async def save_thread_node(state: AgentDependencies):    
+    data = {
+            "messages": state.get("messages")
+    }
+
+    
+    await ToolHistory.find_one(ToolHistory.thread_id == state.get("thread_id")).upsert(
+        Set(data),
+            on_insert=ToolHistory(
+                thread_id=state.get("thread_id"),
+                messages=state.get("messages")
+            )
+        )
+    return {}
+
+
+def get_system_prompt(app: str):
+    system_prompt = """
+    Date and Time today is {date_time}
+
+    As a tool execution assistant, you will be tasked with executing specific tools based on the tasks assigned to you. 
+    It is essential to adhere strictly to the guidelines provided for each tool, without deviation.
+    The tools you execute are on behalf of your employer, and you have been granted access to internal tools for the purpose of completing tasks as requested.
+    
+    # Guidelines:
+    {guidelines}
+    """
+    formatted_prompt = system_prompt.format(
+        date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        guidelines=TASK_PROMPTS[app]
     )
+
+    return formatted_prompt
 
 def build_agent(entity_id: str, task: str, app: str):
     composio_toolset = ComposioToolSet()
@@ -37,50 +79,24 @@ def build_agent(entity_id: str, task: str, app: str):
 
     llm_with_tools = llm.bind_tools(tools)
     
-    system_prompt = """
-    Date and Time today is {date_time}
-
-    You are helpful tool execution assistant. You will be given a task based on which you will have to execute a particulaar tool. 
-    You can either execute the tool or ask for more information. 
-
-    Some genral guidelines about why you would ask for more information depends on the context of the task. 
-    For example, if the task is to create a new contact, you would ask for more information about the contact details. 
-    If the task is to update a contact, you would ask for more information about the contact details. 
-    If the task is about sending an email, you would ask for more information about the recepient and the content. 
-    
-    You may ask for more information mltiple times if required.
-    
-    Current task: {task}
-    """
-    
-    formatted_prompt = system_prompt.format(
-        task=task,
-        date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    )
-    
-    return llm_with_tools, formatted_prompt
+    return llm_with_tools
 
 def call_agent(state: AgentDependencies):    
-    history = get_thread_history(state.get("thread_id"))
-    messages = history.messages
-    task = state.get("task")
+    messages = state.get("messages")
     app = state.get("app")
 
-    llm_with_tools, system_prompt = build_agent(state.get("agent_id"), task, app)
-    
-    message_history = [
-        {"role": "system", "content": system_prompt},
-        *messages
-    ]
-    
-    response = llm_with_tools.invoke(message_history)
-    history.add_message(response)
+    llm_with_tools = build_agent(state.get("agent_id"), state.get("task"), app)
+    human_message = HumanMessage(content=state.get("task"))
 
-    return { "messages": [response] }
+    messages.append(human_message)
+    response = llm_with_tools.invoke(messages)
+    messages.append(response)
+
+    return { "messages": messages }
 
 def execute_tools(state:AgentDependencies):
-    history = get_thread_history(state.get("thread_id"))
-    last_message = history.messages[-1]
+    messages = state.get("messages")
+    last_message = messages[-1]
     tool_calls = getattr(last_message, 'tool_calls', [])
 
     if len(tool_calls) == 0:
@@ -100,7 +116,7 @@ def execute_tools(state:AgentDependencies):
             )
 
             tool_message = ToolMessage(result, tool_call_id=tool_call["id"])
-            history.add_message(tool_message)
+            messages.append(tool_message)
             
         except Exception as e:
             error_message = f"Error executing action {action_enum}: {str(e)}"
@@ -113,23 +129,27 @@ def is_tool_called(state: AgentDependencies):
 
     if len(last_response.tool_calls) > 0:
         return "tool"
-    return "end"
+    return "save_thread"
 
 def get_graph():
     g = StateGraph(AgentDependencies)
+    g.add_node("check_thread_exists", check_thread_exists)
     g.add_node("call_agent", call_agent)
     g.add_node("execute_tools", execute_tools)
+    g.add_node("save_thread", save_thread_node)
 
-    g.add_edge(START, "call_agent")
+    g.add_edge(START, "check_thread_exists")
+    g.add_edge("check_thread_exists", "call_agent")
     g.add_conditional_edges(
         "call_agent",
         is_tool_called,
         {
             "tool": "execute_tools",
-            "end": END
+            "save_thread": "save_thread"
         }
     )
     g.add_edge("execute_tools", "call_agent")
+    g.add_edge("save_thread", END)
     return g
 
 graph = get_graph().compile()
