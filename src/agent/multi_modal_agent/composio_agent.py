@@ -9,7 +9,7 @@ from src.agent.multi_modal_agent.prompts import TASK_PROMPTS
 from src.models.tool_history import ToolHistory
 from beanie.operators import Set
 from langchain_core.messages import HumanMessage, SystemMessage
-
+from aiohttp import ClientSession
 
 class AgentDependencies(MessagesState):
     agent_id: str
@@ -72,7 +72,7 @@ def build_agent(entity_id: str, task: str, app: str):
     
     actions = composio_toolset.find_actions_by_use_case(app, use_case=task)
     tools = composio_toolset.get_tools(actions=actions, entity_id=entity_id)
-    
+    # add the custom curl tools here
     llm = ChatOpenAI(
         model="gpt-4.1-mini"
     )
@@ -94,7 +94,7 @@ def call_agent(state: AgentDependencies):
 
     return { "messages": messages }
 
-def execute_tools(state:AgentDependencies):
+async def execute_tools(state:AgentDependencies):
     messages = state.get("messages")
     last_message = messages[-1]
     tool_calls = getattr(last_message, 'tool_calls', [])
@@ -102,25 +102,16 @@ def execute_tools(state:AgentDependencies):
     if len(tool_calls) == 0:
         return {"messages": [last_message]}
 
-    composio_toolset = ComposioToolSet()
-
     for tool_call in tool_calls:
-        tool_name = tool_call.get('name')
-        action_enum = getattr(Action, tool_name)
-        parameters = tool_call.get('args', {})
         try:
-            result = composio_toolset.execute_action(
-                action=action_enum,
-                params=parameters,
-                entity_id=state.get("agent_id")
-            )
-
-            tool_message = ToolMessage(result, tool_call_id=tool_call["id"])
+            tool_message = execute_composio_specific_task(tool_call, state.get("agent_id"))
+            messages.append(tool_message)
+        except AttributeError:
+            tool_message = await execute_curl_tool(tool_call, state.get("agent_id"))
             messages.append(tool_message)
             
         except Exception as e:
-            error_message = f"Error executing action {action_enum}: {str(e)}"
-            logfire.error(error_message)
+            logfire.error(e)
     
     return { "messages": state.get("messages") }
 
@@ -153,3 +144,41 @@ def get_graph():
     return g
 
 graph = get_graph().compile()
+
+def execute_composio_specific_task(tool_call, entity_id):
+    composio_toolset = ComposioToolSet()
+
+    tool_name = tool_call.get('name')
+    action_enum = getattr(Action, tool_name)
+    parameters = tool_call.get('args', {})
+
+    result = composio_toolset.execute_action(
+        action=action_enum,
+        params=parameters,
+        entity_id=entity_id
+    )
+
+    tool_message = ToolMessage(result, tool_call_id=tool_call["id"])
+    return tool_message
+
+async def execute_curl_tool(tool_call, entity_id):
+    tool = {}
+    args = tool_call.get('args', {})
+    request_type = tool.get('request_type')
+    url = tool.get('url')
+    headers = tool.get('headers')
+
+    async with ClientSession() as session:
+        if request_type == 'get':
+            data = {
+                "params": args
+            }
+        else:
+            data = {
+                "data": args
+            }
+
+        async with session.request(request_type, url, headers=headers, **data) as response:
+            response_text = await response.text()
+            tool_message = ToolMessage(response_text, tool_call_id=tool_call["id"])
+            return tool_message

@@ -48,7 +48,7 @@ async def memory_injection_node(state: MultiModalAgentState):
 
 async def router_node(state: MultiModalAgentState):
     agent = Agent(
-        model="openai:gpt-4o-mini",
+        model="groq:llama-3.3-70b-versatile",
         system_prompt=ROUTER_PROMPT,
         result_type=Literal["conversation","image","audio"]
     )
