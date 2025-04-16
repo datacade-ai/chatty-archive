@@ -4,7 +4,7 @@ from src.rag.rag_retriever_agent import get_data_for_organization
 from typing import List, Optional
 from src.common.models.agents import Agent as AgentModel
 from src.common.models.conversations import Conversations, Statuses
-from src.common.models.composio_integration import ComposioIntegration
+from src.common.models.composio_integration import Integration
 
 @dataclass
 class AgentDependencies:
@@ -23,7 +23,7 @@ main_agent = Agent(
 @main_agent.system_prompt
 def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
     agent = AgentModel.find_one_by(id=ctx.deps.agent_id)
-    agent_attributes =  ComposioIntegration.get_store_by_entity_id(ctx.deps.agent_id)
+    agent_attributes =  Integration.get_integrations_by_entity_id(ctx.deps.agent_id)
 
     componants = [
         agent.main_prompt if agent.main_prompt else "",

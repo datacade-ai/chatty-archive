@@ -76,7 +76,6 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
 
     deps = ComposioAgentDependencies(
         agent_id=ctx.deps.agent_id,
-        apps=ctx.deps.available_actions,
         memory_context=ctx.deps.memory_context,
         past_conversation_summary=ctx.deps.past_conversation_summary,
         task =prompt,
@@ -85,6 +84,5 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
     )
 
     result = await composio_graph.ainvoke(deps)
-
     return result.get("messages")[-1].content
 

@@ -9,7 +9,8 @@ from pydantic_ai.messages import ModelMessagesTypeAdapter
 from src.agent.utils import parse
 from src.agent.multi_modal_agent.agent import main_agent, AgentDependencies
 from beanie.operators import Set
-from src.common.models.composio_integration import ComposioIntegration
+from src.common.models.composio_integration import Integration
+
 
 async def check_thread_exists(state: MultiModalAgentState):
     if not state.get("thread_id"):
@@ -24,7 +25,7 @@ async def check_thread_exists(state: MultiModalAgentState):
             "thread_id": state.get("thread_id"),
             "messages":ModelMessagesTypeAdapter.validate_python(messages_history.messages),
             "past_conversation_summary": messages_history.past_conversation_summary if messages_history.past_conversation_summary is not None else None
-            }
+        }
 
 async def memory_extraction_node(state: MultiModalAgentState):
     memory_manager:MemoryManager = await MemoryManager.create(state.get("thread_id"))
@@ -59,14 +60,16 @@ async def router_node(state: MultiModalAgentState):
     return {"workflow": result.data}
 
 async def conversation_node(state: MultiModalAgentState):
-    store = ComposioIntegration.get_store_by_entity_id(state.get("agent_id"))
+    integrations = Integration.get_integrations_by_entity_id(state.get("agent_id"))
+    available_actions = [ integration.apps for integration in integrations ]
+
     deps = AgentDependencies(
         knowledge_bases=state.get("knowledge_bases"),
         agent_id=state.get("agent_id"),
         thread_id=state.get("thread_id"),
         memory_context=state.get("memory_context"),
         past_conversation_summary=state.get("past_conversation_summary"),
-        available_actions=store.apps if store else []
+        available_actions=available_actions
     )
 
     agent = await main_agent.run(
@@ -82,9 +85,11 @@ async def conversation_node(state: MultiModalAgentState):
 def audio_node(state: MultiModalAgentState):
     print("Audio node")
     return {}
+
 def image_node(state: MultiModalAgentState):
     print("Image node")
     return {}
+
 async def summarize_conversation_node(state: MultiModalAgentState):\
 
     agent = Agent(

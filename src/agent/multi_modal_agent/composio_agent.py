@@ -27,7 +27,6 @@ async def check_thread_exists(state: AgentDependencies):
         system_message = SystemMessage(content=system_prompt)
         return { "messages": [system_message] }
 
-    
     return {
         "messages": messages_history.messages,
     }
@@ -38,7 +37,6 @@ async def save_thread_node(state: AgentDependencies):
             "messages": state.get("messages")
     }
 
-    
     await ToolHistory.find_one(ToolHistory.thread_id == state.get("thread_id")).upsert(
         Set(data),
             on_insert=ToolHistory(
