@@ -76,7 +76,6 @@ async def composio_tool(ctx:RunContext[AgentDependencies],task:str, app:str):
 
     deps = ComposioAgentDependencies(
         agent_id=ctx.deps.agent_id,
-        organization_id=ctx.deps.organizationId,
         apps=ctx.deps.available_actions,
         memory_context=ctx.deps.memory_context,
         past_conversation_summary=ctx.deps.past_conversation_summary,

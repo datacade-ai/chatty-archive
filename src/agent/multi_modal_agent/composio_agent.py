@@ -11,7 +11,6 @@ import logfire
 
 class AgentDependencies(MessagesState):
     agent_id: str
-    organization_id: str
     app: str
     memory_context: str
     past_conversation_summary: str
