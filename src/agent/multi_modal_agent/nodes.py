@@ -10,6 +10,7 @@ from src.agent.utils import parse
 from src.agent.multi_modal_agent.agent import main_agent, AgentDependencies
 from beanie.operators import Set
 from src.common.models.composio_integration import Integration
+from src.agent.multi_modal_agent.agent import Action
 
 
 async def check_thread_exists(state: MultiModalAgentState):
@@ -61,7 +62,7 @@ async def router_node(state: MultiModalAgentState):
 
 async def conversation_node(state: MultiModalAgentState):
     integrations = Integration.get_integrations_by_entity_id(state.get("agent_id"))
-    available_actions = [ integration.apps for integration in integrations ]
+    available_actions = [ Action(name=integration.apps, app_type=integration.type) for integration in integrations ]
 
     deps = AgentDependencies(
         knowledge_bases=state.get("knowledge_bases"),

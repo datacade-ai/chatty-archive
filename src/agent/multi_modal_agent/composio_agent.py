@@ -14,6 +14,7 @@ from aiohttp import ClientSession
 class AgentDependencies(MessagesState):
     agent_id: str
     app: str
+    app_type: str
     memory_context: str
     past_conversation_summary: str
     task: str

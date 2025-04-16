@@ -7,6 +7,12 @@ from src.common.models.conversations import Conversations, Statuses
 from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
 from datetime import datetime
 from src.agent.multi_modal_agent.composio_agent import AgentDependencies as ComposioAgentDependencies, graph as composio_graph
+from pydantic import BaseModel
+
+class Action(BaseModel):
+    name: str
+    app_type: str
+
 
 @dataclass
 class AgentDependencies:
@@ -16,7 +22,7 @@ class AgentDependencies:
     organizationId: Optional[str] = None
     past_conversation_summary: Optional[str] = None
     memory_context: Optional[str] = None
-    available_actions: Optional[List[str]] = None
+    available_actions: Optional[List[Action]] = None
     thread_id: Optional[str] = None
 
 main_agent = Agent(
@@ -66,12 +72,13 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
 
 
 @main_agent.tool
-async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, app:str):
+async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, app:str,app_type:str):
     """
     This is your tool assistant. You can give it a task and an app it will guide you on how to sucessfully perform the task.
     Args:
         prompt: The prompt you are passing to the tool calling assistant.
         app: The app to perform the task on.
+        app_type: The type of app to perform the task on either "composio" or "custom"
     """
 
     deps = ComposioAgentDependencies(
@@ -80,6 +87,7 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
         past_conversation_summary=ctx.deps.past_conversation_summary,
         task =prompt,
         app=app,
+        app_type=app_type,
         thread_id=ctx.deps.thread_id
     )
 
