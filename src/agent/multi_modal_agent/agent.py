@@ -6,9 +6,7 @@ from src.common.models.agents import Agent as AgentModel
 from src.common.models.conversations import Conversations, Statuses
 from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
 from datetime import datetime
-from src.agents.shopify.composio_agent import composio_agent
-from src.agents.shopify.composio_agent import AgentDependencies as ComposioAgentDependencies
-
+from src.agent.multi_modal_agent.composio_agent import AgentDependencies as ComposioAgentDependencies, graph as composio_graph
 
 @dataclass
 class AgentDependencies:
@@ -19,6 +17,7 @@ class AgentDependencies:
     past_conversation_summary: Optional[str] = None
     memory_context: Optional[str] = None
     available_actions: Optional[List[str]] = None
+    thread_id: Optional[str] = None
 
 main_agent = Agent(
     model="openai:gpt-4o-mini",
@@ -67,11 +66,12 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
 
 
 @main_agent.tool
-async def composio_tool(ctx:RunContext[AgentDependencies],task:str):
+async def composio_tool(ctx:RunContext[AgentDependencies],task:str, app:str):
     """
     Use this tool to perform actions on the composio platform. you must pass in complete information. 
     Args:
         task: The task to perform on the composio platform. be specific about the task.
+        app: The app to perform the task on.
     """
 
     deps = ComposioAgentDependencies(
@@ -79,13 +79,13 @@ async def composio_tool(ctx:RunContext[AgentDependencies],task:str):
         organization_id=ctx.deps.organizationId,
         apps=ctx.deps.available_actions,
         memory_context=ctx.deps.memory_context,
-        past_conversation_summary=ctx.deps.past_conversation_summary
+        past_conversation_summary=ctx.deps.past_conversation_summary,
+        task=task,
+        app=app,
+        thread_id=ctx.deps.thread_id
     )
 
-    agent = await composio_agent.run(
-        user_prompt=task,
-        deps=deps
-    )
+    result = composio_graph.invoke(deps)
     
-    return agent.all_messages()
+    return result
 
