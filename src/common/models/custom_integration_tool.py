@@ -52,3 +52,8 @@ class CustomIntegrationTool(SupabaseModel):
         )
 
         return tool
+
+    @classmethod
+    def get_tools_by_custom_integration_id(cls, custom_integration_id: int):
+        tools = cls.find_by(custom_integration_id=custom_integration_id)
+        return tools

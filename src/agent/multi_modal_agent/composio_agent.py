@@ -10,11 +10,13 @@ from src.models.tool_history import ToolHistory
 from beanie.operators import Set
 from langchain_core.messages import HumanMessage, SystemMessage
 from aiohttp import ClientSession
-
+from src.common.models.composio_integration import IntegrationType
+from src.common.models.custom_integration_tool import CustomIntegrationTool
 class AgentDependencies(MessagesState):
     agent_id: str
     app: str
     app_type: str
+    app_id: int
     memory_context: str
     past_conversation_summary: str
     task: str
@@ -32,7 +34,6 @@ async def check_thread_exists(state: AgentDependencies):
         "messages": messages_history.messages,
     }
 
-
 async def save_thread_node(state: AgentDependencies):    
     data = {
             "messages": state.get("messages")
@@ -47,6 +48,36 @@ async def save_thread_node(state: AgentDependencies):
         )
     return {}
 
+def format_tool_parameters(tools: list):
+    formatted_tools = []
+    tool_metadata = {}
+
+    for tool in tools:
+        parameters = tool.parameters
+        if "properties" in parameters:
+            for prop_name, prop in parameters["properties"].items():
+                if prop.get("type") == "array" and "items" not in prop:
+                        prop["items"] = {
+                            "type": "string"
+                        }
+            
+            formatted_tool = {
+                "type": "function",
+                "function": {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": parameters
+                }
+            }
+
+            tool_metadata[tool.name] = {
+                "api": tool.api,
+                "headers": tool.headers
+            }
+
+            formatted_tools.append(formatted_tool)
+
+    return formatted_tools, tool_metadata
 
 def get_system_prompt(app: str):
     system_prompt = """
@@ -61,37 +92,42 @@ def get_system_prompt(app: str):
     """
     formatted_prompt = system_prompt.format(
         date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        guidelines=TASK_PROMPTS[app]
+        guidelines=TAREDACTED(app,"")        
     )
 
     return formatted_prompt
 
-def build_agent(entity_id: str, task: str, app: str):
-    composio_toolset = ComposioToolSet()
+def build_agent(entity_id: str, task: str, app: str, app_type: str, app_id: int):
+    if app_type == IntegrationType.COMPOSIO.value:
+        composio_toolset = ComposioToolSet()
+        actions = composio_toolset.find_actions_by_use_case(app, use_case=task)
+        tools = composio_toolset.get_tools(actions=actions, entity_id=entity_id)
+    else:
+        tools = CustomIntegrationTool.get_tools_by_custom_integration_id(app_id)
+        tools, tool_metadata = format_tool_parameters(tools)
     
-    actions = composio_toolset.find_actions_by_use_case(app, use_case=task)
-    tools = composio_toolset.get_tools(actions=actions, entity_id=entity_id)
-    # add the custom curl tools here
     llm = ChatOpenAI(
         model="gpt-4.1-mini"
     )
 
     llm_with_tools = llm.bind_tools(tools)
-    
-    return llm_with_tools
+
+    return llm_with_tools, tool_metadata
 
 def call_agent(state: AgentDependencies):    
     messages = state.get("messages")
     app = state.get("app")
+    app_type = state.get("app_type")
+    app_id = state.get("app_id")
 
-    llm_with_tools = build_agent(state.get("agent_id"), state.get("task"), app)
+    llm_with_tools, tool_metadata = build_agent(state.get("agent_id"), state.get("task"), app, app_type, app_id)
     human_message = HumanMessage(content=state.get("task"))
 
     messages.append(human_message)
     response = llm_with_tools.invoke(messages)
     messages.append(response)
 
-    return { "messages": messages }
+    return { "messages": messages, "tool_metadata": tool_metadata }
 
 async def execute_tools(state:AgentDependencies):
     messages = state.get("messages")
@@ -102,15 +138,16 @@ async def execute_tools(state:AgentDependencies):
         return {"messages": [last_message]}
 
     for tool_call in tool_calls:
-        try:
+
+        if state.get("app_type") == IntegrationType.COMPOSIO.value:
             tool_message = execute_composio_specific_task(tool_call, state.get("agent_id"))
             messages.append(tool_message)
-        except AttributeError:
-            tool_message = await execute_curl_tool(tool_call, state.get("agent_id"))
+
+        elif state.get("app_type") == IntegrationType.CUSTOM.value:
+            tool_message = await execute_curl_tool(tool_call, state.get("agent_id"), state.get("tool_metadata"))
             messages.append(tool_message)
-            
-        except Exception as e:
-            logfire.error(e)
+        else:
+            logfire.error(f"Invalid app type: {state.get('app_type')}")
     
     return { "messages": state.get("messages") }
 
@@ -120,6 +157,44 @@ def is_tool_called(state: AgentDependencies):
     if len(last_response.tool_calls) > 0:
         return "tool"
     return "save_thread"
+
+def execute_composio_specific_task(tool_call, entity_id):
+    composio_toolset = ComposioToolSet()
+
+    tool_name = tool_call.get('name')
+    action_enum = getattr(Action, tool_name)
+    parameters = tool_call.get('args', {})
+
+    result = composio_toolset.execute_action(
+        action=action_enum,
+        params=parameters,
+        entity_id=entity_id
+    )
+
+    tool_message = ToolMessage(result, tool_call_id=tool_call["id"])
+    return tool_message
+
+async def execute_curl_tool(tool_call, entity_id, tool_metadata):
+    tool = tool_metadata.get(tool_call.get('name'))
+    args = tool_call.get('args', {})
+    request_type = tool.get('request_type')
+    url = tool.get('url')
+    headers = tool.get('headers')
+
+    async with ClientSession() as session:
+        if request_type == 'get':
+            data = {
+                "params": args
+            }
+        else:
+            data = {
+                "data": args
+            }
+
+        async with session.request(request_type, url, headers=headers, **data) as response:
+            response_text = await response.text()
+            tool_message = ToolMessage(response_text, tool_call_id=tool_call["id"])
+            return tool_message
 
 def get_graph():
     g = StateGraph(AgentDependencies)
@@ -143,41 +218,3 @@ def get_graph():
     return g
 
 graph = get_graph().compile()
-
-def execute_composio_specific_task(tool_call, entity_id):
-    composio_toolset = ComposioToolSet()
-
-    tool_name = tool_call.get('name')
-    action_enum = getattr(Action, tool_name)
-    parameters = tool_call.get('args', {})
-
-    result = composio_toolset.execute_action(
-        action=action_enum,
-        params=parameters,
-        entity_id=entity_id
-    )
-
-    tool_message = ToolMessage(result, tool_call_id=tool_call["id"])
-    return tool_message
-
-async def execute_curl_tool(tool_call, entity_id):
-    tool = {}
-    args = tool_call.get('args', {})
-    request_type = tool.get('request_type')
-    url = tool.get('url')
-    headers = tool.get('headers')
-
-    async with ClientSession() as session:
-        if request_type == 'get':
-            data = {
-                "params": args
-            }
-        else:
-            data = {
-                "data": args
-            }
-
-        async with session.request(request_type, url, headers=headers, **data) as response:
-            response_text = await response.text()
-            tool_message = ToolMessage(response_text, tool_call_id=tool_call["id"])
-            return tool_message

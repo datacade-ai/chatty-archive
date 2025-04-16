@@ -12,7 +12,7 @@ from pydantic import BaseModel
 class Action(BaseModel):
     name: str
     app_type: str
-
+    app_id:int = None
 
 @dataclass
 class AgentDependencies:
@@ -33,7 +33,6 @@ main_agent = Agent(
 @main_agent.system_prompt(dynamic=True)
 def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
     agent = AgentModel.find_one_by(id=ctx.deps.agent_id)
-    print(ctx.deps.available_actions)
     return MAIN_PROMPT.format(
         current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
         main_prompt=agent.main_prompt if agent.main_prompt else "",
@@ -72,13 +71,14 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
 
 
 @main_agent.tool
-async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, app:str,app_type:str):
+async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, app:str,app_type:str,app_id:int):
     """
     This is your tool assistant. You can give it a task and an app it will guide you on how to sucessfully perform the task.
     Args:
         prompt: The prompt you are passing to the tool calling assistant.
         app: The app to perform the task on.
         app_type: The type of app to perform the task on either "composio" or "custom"
+        app_id: The id of the app to perform the task on.
     """
 
     deps = ComposioAgentDependencies(
@@ -88,6 +88,7 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
         task =prompt,
         app=app,
         app_type=app_type,
+        app_id=app_id,
         thread_id=ctx.deps.thread_id
     )
 
