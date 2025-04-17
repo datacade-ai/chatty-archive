@@ -109,7 +109,7 @@ async def save_thread_node(state: MultiModalAgentState):
     data = {
             "latest_user_message": state.get("latest_user_message"),
             "messages": messages
-            }
+    }
     
     if state.get("past_conversation_summary") is not None and state.get("past_conversation_summary") != "":
         data["past_conversation_summary"] = state.get("past_conversation_summary")

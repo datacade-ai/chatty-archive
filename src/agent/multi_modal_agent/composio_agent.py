@@ -13,12 +13,17 @@ from aiohttp import ClientSession
 from src.common.models.composio_integration import IntegrationType
 from src.common.models.custom_integration_tool import CustomIntegrationTool
 from typing import Optional
+from pydantic import BaseModel
+
+class AppDependencies(BaseModel):
+    app_name: str
+    app_type: str
+    app_id: int
+    app_user_guidelines: Optional[str] = None
 
 class AgentDependencies(MessagesState):
     agent_id: str
-    app: str
-    app_type: str
-    app_id: int
+    app_dependencies: AppDependencies
     memory_context: str
     past_conversation_summary: str
     task: str
@@ -27,9 +32,12 @@ class AgentDependencies(MessagesState):
 
 async def check_thread_exists(state: AgentDependencies):
     messages_history = await ToolHistory.find_one(ToolHistory.thread_id == state.get("thread_id"))
+    app = state.get("app_dependencies")
+    app_name = app.app_name
+    app_user_guidelines = app.app_user_guidelines
     
     if not messages_history:
-        system_prompt = get_system_prompt(state.get("app"))
+        system_prompt = get_system_prompt(app_name, app_user_guidelines)
         system_message = SystemMessage(content=system_prompt)
         return { "messages": [system_message] }
 
@@ -83,7 +91,7 @@ def format_tool_parameters(tools: list):
 
     return formatted_tools, tool_metadata
 
-def get_system_prompt(app: str):
+def get_system_prompt(app_name: str, app_user_guidelines: str):
     system_prompt = """
     Date and Time today is {date_time}
 
@@ -94,17 +102,24 @@ def get_system_prompt(app: str):
     # Guidelines:
     {guidelines}
     """
+
+    guidelines = TAREDACTED(app_name, "")    
+    if app_user_guidelines:
+        guidelines += f"\n{app_user_guidelines}"
+
     formatted_prompt = system_prompt.format(
         date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        guidelines=TAREDACTED(app,"")        
+        guidelines=guidelines        
     )
 
     return formatted_prompt
 
-def build_agent(entity_id: str, task: str, app: str, app_type: str, app_id: int):
+def build_agent(entity_id: str, task: str, app_name: str, app_type: str, app_id: int):
+    tool_metadata = {}
+    
     if app_type == IntegrationType.COMPOSIO.value:
         composio_toolset = ComposioToolSet()
-        actions = composio_toolset.find_actions_by_use_case(app, use_case=task)
+        actions = composio_toolset.find_actions_by_use_case(app_name, use_case=task)
         tools = composio_toolset.get_tools(actions=actions, entity_id=entity_id)
     else:
         tools = CustomIntegrationTool.get_tools_by_custom_integration_id(app_id)
@@ -120,11 +135,12 @@ def build_agent(entity_id: str, task: str, app: str, app_type: str, app_id: int)
 
 def call_agent(state: AgentDependencies):    
     messages = state.get("messages")
-    app = state.get("app")
-    app_type = state.get("app_type")
-    app_id = state.get("app_id")
+    app = state.get("app_dependencies")
+    app_name = app.app_name
+    app_type = app.app_type
+    app_id = app.app_id
 
-    llm_with_tools, tool_metadata = build_agent(state.get("agent_id"), state.get("task"), app, app_type, app_id)
+    llm_with_tools, tool_metadata = build_agent(state.get("agent_id"), state.get("task"), app_name, app_type, app_id)
     human_message = HumanMessage(content=state.get("task"))
 
     messages.append(human_message)
@@ -137,21 +153,23 @@ async def execute_tools(state:AgentDependencies):
     messages = state.get("messages")
     last_message = messages[-1]
     tool_calls = getattr(last_message, 'tool_calls', [])
+    app = state.get("app_dependencies")
+    app_type = app.app_type
 
     if len(tool_calls) == 0:
         return {"messages": [last_message]}
 
     for tool_call in tool_calls:
 
-        if state.get("app_type") == IntegrationType.COMPOSIO.value:
+        if app_type == IntegrationType.COMPOSIO.value:
             tool_message = execute_composio_specific_task(tool_call, state.get("agent_id"))
             messages.append(tool_message)
 
-        elif state.get("app_type") == IntegrationType.CUSTOM.value:
-            tool_message = await execute_curl_tool(tool_call, state.get("agent_id"), state.get("tool_metadata"))
+        elif app_type == IntegrationType.CUSTOM.value:
+            tool_message = await execute_curl_tool(tool_call, state.get("tool_metadata"))
             messages.append(tool_message)
         else:
-            logfire.error(f"Invalid app type: {state.get('app_type')}")
+            logfire.error(f"Invalid app type: { app_type }")
     
     return { "messages": state.get("messages") }
 
@@ -178,7 +196,7 @@ def execute_composio_specific_task(tool_call, entity_id):
     tool_message = ToolMessage(result, tool_call_id=tool_call["id"])
     return tool_message
 
-async def execute_curl_tool(tool_call, entity_id, tool_metadata):
+async def execute_curl_tool(tool_call,tool_metadata):
     tool = tool_metadata.get(tool_call.get('name'))
     args = tool_call.get('args', {})
     request_type = tool.get('request_type')
@@ -194,11 +212,7 @@ async def execute_curl_tool(tool_call, entity_id, tool_metadata):
             data = {
                 "json": args
             }
-        print(data)
-        print(data.get("json"))
-        print(url)
-        print(headers)
-        print(request_type)
+            
         async with session.request(request_type, url, headers=headers, **data) as response:
             response_text = await response.text()
             tool_message = ToolMessage(response_text, tool_call_id=tool_call["id"])
