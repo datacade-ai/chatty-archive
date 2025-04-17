@@ -13,6 +13,7 @@ class Action(BaseModel):
     name: str
     app_type: str
     app_id:int = None
+    description: Optional[str] = None
 
 @dataclass
 class AgentDependencies:
@@ -33,7 +34,7 @@ main_agent = Agent(
 @main_agent.system_prompt(dynamic=True)
 def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
     agent = AgentModel.find_one_by(id=ctx.deps.agent_id)
-    return MAIN_PROMPT.format(
+    system_prompt = MAIN_PROMPT.format(
         current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
         main_prompt=agent.main_prompt if agent.main_prompt else "",
         special_instructions=agent.special_instructions if agent.special_instructions else "",
@@ -42,6 +43,7 @@ def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
         memory_context=ctx.deps.memory_context if ctx.deps.memory_context else "No relevant memories found",
         past_conversation_summary=ctx.deps.past_conversation_summary if ctx.deps.past_conversation_summary else "No past conversation summary found",
     )
+    return system_prompt
 
 @main_agent.tool
 async def get_data(ctx:RunContext[AgentDependencies], question: str) -> str:

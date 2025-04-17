@@ -12,6 +12,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from aiohttp import ClientSession
 from src.common.models.composio_integration import IntegrationType
 from src.common.models.custom_integration_tool import CustomIntegrationTool
+from typing import Optional
+
 class AgentDependencies(MessagesState):
     agent_id: str
     app: str
@@ -21,6 +23,7 @@ class AgentDependencies(MessagesState):
     past_conversation_summary: str
     task: str
     thread_id: str
+    tool_metadata: Optional[dict] = None
 
 async def check_thread_exists(state: AgentDependencies):
     messages_history = await ToolHistory.find_one(ToolHistory.thread_id == state.get("thread_id"))
@@ -72,7 +75,8 @@ def format_tool_parameters(tools: list):
 
             tool_metadata[tool.name] = {
                 "api": tool.api,
-                "headers": tool.headers
+                "headers": tool.headers,
+                "request_type": tool.request_type
             }
 
             formatted_tools.append(formatted_tool)
@@ -178,19 +182,23 @@ async def execute_curl_tool(tool_call, entity_id, tool_metadata):
     tool = tool_metadata.get(tool_call.get('name'))
     args = tool_call.get('args', {})
     request_type = tool.get('request_type')
-    url = tool.get('url')
+    url = tool.get('api')
     headers = tool.get('headers')
 
     async with ClientSession() as session:
-        if request_type == 'get':
+        if request_type.lower() in ['get','delete']:
             data = {
                 "params": args
             }
         else:
             data = {
-                "data": args
+                "json": args
             }
-
+        print(data)
+        print(data.get("json"))
+        print(url)
+        print(headers)
+        print(request_type)
         async with session.request(request_type, url, headers=headers, **data) as response:
             response_text = await response.text()
             tool_message = ToolMessage(response_text, tool_call_id=tool_call["id"])

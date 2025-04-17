@@ -107,7 +107,7 @@ class RAGStore:
     await self.vector_store.aadd_documents(documents=self.document_splits, ids=uuids)
 
     agent = Agent(
-      model="openai:gpt-4o-mini",
+      model="groq:llama-3.3-70b-versatile",
       system_prompt=(
         "You are a helpful assistant that summarizes documents given in a short single sussinct summary of the documents."
         "The summary should be no more than 100 words."

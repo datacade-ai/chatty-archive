@@ -1,5 +1,5 @@
 from src.common.model import SupabaseModel
-from typing import List, Optional
+from typing import Optional
 import logfire
 from enum import Enum
 
@@ -13,6 +13,7 @@ class Integration(SupabaseModel):
     agent_id: str
     apps: str  
     type: str
+    description: Optional[str] = None
 
     @classmethod
     def save_integration(cls, agent_id: str, apps: str, type:IntegrationType = IntegrationType.COMPOSIO ):

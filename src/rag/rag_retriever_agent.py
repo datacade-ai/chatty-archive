@@ -58,7 +58,7 @@ async def validate_data(state: State):
     description = state["description"]
     
     agent = Agent(
-        model="openai:gpt-4o-mini",
+        model="groq:llama-3.3-70b-versatile",
         system_prompt= (
             "The user has a query using which a search was run on a RAG system."
             "Your job is to read the query and the returned data from the rag system and validate it."
