@@ -1,39 +1,40 @@
 from src.common.model import SupabaseModel
-from typing import List, Optional
+from typing import Optional
 import logfire
+from enum import Enum
 
-class ComposioIntegration(SupabaseModel):
-    __table__ = 'composio_integration'
+class IntegrationType(Enum):
+    CUSTOM = "custom"
+    COMPOSIO = "composio"
+
+class Integration(SupabaseModel):
+    __table__ = 'integration'
     id: Optional[int] = None
-    composio_entity_id: str
-    apps: List[str]  
-    
+    agent_id: str
+    apps: str  
+    type: str
+    description: Optional[str] = None
+
     @classmethod
-    def save_store(cls, agent_id: str, apps: List[str]):
+    def save_integration(cls, agent_id: str, apps: str, type:IntegrationType = IntegrationType.COMPOSIO ):
         """Insert or update a Shopify store record in the database"""
         store = cls(
-            composio_entity_id=agent_id,
+            agent_id=agent_id,
             apps=apps,
+            type=type.value
         )
+
         store.save_fields(
             {
-                "composio_entity_id": store.composio_entity_id,
-                "apps": store.apps
+                "agent_id": store.agent_id,
+                "apps": store.apps,
+                "type": store.type
             }
         )
         return store
 
     @classmethod
-    def get_store_by_entity_id(cls, entity_id: str):
+    def get_integrations_by_entity_id(cls, entity_id: str):
         """Retrieve a store record by entity ID"""
         logfire.info(f"Retrieving store by entity ID: {entity_id}")
-        return cls.find_one_by(composio_entity_id=entity_id)
-
-    @classmethod
-    def update_store(cls, store_id: str, apps: List[str]):
-        """Update the store record with new apps"""
-        store = cls.get_by_id(store_id)
-        if store:
-            store.apps = apps
-            store.save()
-        return store
+        return cls.find_by(agent_id=entity_id)

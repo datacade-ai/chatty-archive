@@ -6,9 +6,15 @@ from src.common.models.agents import Agent as AgentModel
 from src.common.models.conversations import Conversations, Statuses
 from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
 from datetime import datetime
-from src.agents.shopify.composio_agent import composio_agent
-from src.agents.shopify.composio_agent import AgentDependencies as ComposioAgentDependencies
+from src.agent.multi_modal_agent.composio_agent import AgentDependencies as ComposioAgentDependencies, graph as composio_graph, AppDependencies
+from pydantic import BaseModel
 
+class Action(BaseModel):
+    name: str
+    app_type: str
+    app_id:int = None
+    description: Optional[str] = None
+    user_guidelines: Optional[str] = None
 
 @dataclass
 class AgentDependencies:
@@ -18,7 +24,8 @@ class AgentDependencies:
     organizationId: Optional[str] = None
     past_conversation_summary: Optional[str] = None
     memory_context: Optional[str] = None
-    available_actions: Optional[List[str]] = None
+    available_actions: Optional[List[Action]] = None
+    thread_id: Optional[str] = None
 
 main_agent = Agent(
     model="openai:gpt-4o-mini",
@@ -28,8 +35,7 @@ main_agent = Agent(
 @main_agent.system_prompt(dynamic=True)
 def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
     agent = AgentModel.find_one_by(id=ctx.deps.agent_id)
-    print(ctx.deps.available_actions)
-    return MAIN_PROMPT.format(
+    system_prompt = MAIN_PROMPT.format(
         current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
         main_prompt=agent.main_prompt if agent.main_prompt else "",
         special_instructions=agent.special_instructions if agent.special_instructions else "",
@@ -38,6 +44,7 @@ def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
         memory_context=ctx.deps.memory_context if ctx.deps.memory_context else "No relevant memories found",
         past_conversation_summary=ctx.deps.past_conversation_summary if ctx.deps.past_conversation_summary else "No past conversation summary found",
     )
+    return system_prompt
 
 @main_agent.tool
 async def get_data(ctx:RunContext[AgentDependencies], question: str) -> str:
@@ -67,25 +74,33 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
 
 
 @main_agent.tool
-async def composio_tool(ctx:RunContext[AgentDependencies],task:str):
+async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, app:str,app_type:str,app_id:int,user_guidelines:Optional[str] = None):
     """
-    Use this tool to perform actions on the composio platform. you must pass in complete information. 
+    This is your tool assistant. You can give it a task and an app it will guide you on how to sucessfully perform the task.
     Args:
-        task: The task to perform on the composio platform. be specific about the task.
+        prompt: The prompt you are passing to the tool calling assistant.
+        app: The app to perform the task on.
+        app_type: The type of app to perform the task on either "composio" or "custom"
+        app_id: The id of the app to perform the task on.
+        user_guidelines: The user guidelines for the app.
     """
+    app_dependencies = AppDependencies(
+        app_name=app,
+        app_type=app_type,
+        app_id=app_id,
+        app_user_guidelines=user_guidelines
+    )
+
 
     deps = ComposioAgentDependencies(
         agent_id=ctx.deps.agent_id,
-        organization_id=ctx.deps.organizationId,
-        apps=ctx.deps.available_actions,
         memory_context=ctx.deps.memory_context,
-        past_conversation_summary=ctx.deps.past_conversation_summary
+        past_conversation_summary=ctx.deps.past_conversation_summary,
+        task =prompt,
+        app_dependencies=app_dependencies,
+        thread_id=ctx.deps.thread_id
     )
 
-    agent = await composio_agent.run(
-        user_prompt=task,
-        deps=deps
-    )
-    
-    return agent.all_messages()
+    result = await composio_graph.ainvoke(deps)
+    return result.get("messages")[-1].content
 
