@@ -1,5 +1,6 @@
 from src.common.model import SupabaseModel, client
 from fastapi import HTTPException
+from variables import NEXT_PUBLIC_URL
 
 class UserInvite(SupabaseModel):
     __table__ = 'users'
@@ -41,7 +42,7 @@ class UserInvite(SupabaseModel):
                     detail="Unauthorized: Invalid token"
                 )
             return user_response.user
-        except Exception as e:
+        except Exception :
             raise HTTPException(
                 status_code=401,
                 detail="Unauthorized: Invalid token"
@@ -69,10 +70,10 @@ class UserInvite(SupabaseModel):
 
         # Send invitation
         try:
-            invite_response = client.auth.admin.invite_user_by_email(
+            client.auth.admin.invite_user_by_email(
                 email=email,
                 options={
-                    "redirect_to": "https://example.invalid",
+                    "redirect_to": f"{NEXT_PUBLIC_URL}/sign-up",
                     "data": {
                         "organization_id": organization_id,
                         "role": "member"
