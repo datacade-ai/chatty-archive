@@ -34,6 +34,9 @@ class StorageManager:
     def delete_file(self, key: str):
         return self.s3_manager.delete_file(key)
     
+    def list_files(self):
+        return self.s3_manager.list_files(self.agent_id)
+    
         
         
         
