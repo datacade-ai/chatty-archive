@@ -30,10 +30,13 @@ class StorageManager:
         file.file.seek(0)  
         self.s3_manager.upload_file(content, key, self.get_metadata(file))
         return key
-    
-    
-    
-        
-        
-        
-        
+
+    def upload_bytes(self, file_bytes: bytes, filename: str, content_type: str):
+        key = f"{self.agent_id}/{filename}"
+        self.s3_manager.upload_file(file_bytes, key, {
+            "filename": filename,
+            "content_type": content_type,
+            "size": str(len(file_bytes)),
+            "agent_id": self.agent_id
+        })
+        return key
