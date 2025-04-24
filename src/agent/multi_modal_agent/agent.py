@@ -23,6 +23,7 @@ class AgentDependencies:
     memory_context: Optional[str] = None
     available_actions: Optional[List[Action]] = None
     thread_id: Optional[str] = None
+    sources:List = None
 
 main_agent = Agent(
     model="openai:gpt-4o-mini",
@@ -52,7 +53,9 @@ async def get_data(ctx:RunContext[AgentDependencies], question: str) -> str:
     """
 
     retriever = Retriever()
-    return await retriever.ask(question,ctx.deps.agent_id)
+    answer = await retriever.ask(question,ctx.deps.agent_id)
+    ctx.deps.sources = answer.source_nodes
+    return answer.response
 
 @main_agent.tool
 async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> str:
