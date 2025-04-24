@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from pydantic_ai import Agent, RunContext
-from src.rag.rag_retriever_agent import get_data_for_organization
+from src.rag.retriever import Retriever
 from typing import List, Optional
 from src.common.models.agents import Agent as AgentModel
 from src.common.models.conversations import Conversations, Statuses
@@ -18,10 +18,7 @@ class Action(BaseModel):
 
 @dataclass
 class AgentDependencies:
-    knowledge_bases: List[str]
     agent_id: str
-    thread_id: Optional[str] = None
-    organizationId: Optional[str] = None
     past_conversation_summary: Optional[str] = None
     memory_context: Optional[str] = None
     available_actions: Optional[List[Action]] = None
@@ -53,7 +50,9 @@ async def get_data(ctx:RunContext[AgentDependencies], question: str) -> str:
     Always form complete, grammatically correct questions.
     The response will either provide relevant information or indicate if the data is not available.
     """
-    return await get_data_for_organization(ctx.deps.knowledge_bases, question)
+
+    retriever = Retriever()
+    return await retriever.ask(question,ctx.deps.agent_id)
 
 @main_agent.tool
 async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> str:

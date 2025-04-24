@@ -62,7 +62,6 @@ async def conversation_node(state: MultiModalAgentState):
     available_actions = [ Action(name=integration.apps, app_type=integration.type, app_id=integration.id, description=integration.description) for integration in integrations ]
 
     deps = AgentDependencies(
-        knowledge_bases=state.get("knowledge_bases"),
         agent_id=state.get("agent_id"),
         thread_id=state.get("thread_id"),
         memory_context=state.get("memory_context"),
