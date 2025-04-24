@@ -2,6 +2,7 @@ from playwright.async_api import async_playwright
 import asyncio
 from typing import List
 from src.rag.storage_manager import StorageManager
+from src.rag.pydantic_models import UploadResponse
 
 async def scroll_to_bottom(page, step=500, delay=200, max_attempts=10):
     previous_height = await page.evaluate("() => document.body.scrollHeight")
@@ -49,9 +50,15 @@ async def process_url(url, storage_manager: StorageManager):
         content_type="application/pdf"
     )
 
-    return {"url": url, "key": key}
+    return UploadResponse(
+        id=key,
+        message="Document uploaded successfully",
+        file_name=filename,
+        file_size=len(pdf_bytes),
+        file_type="application/pdf"
+    )
 
-async def url_to_pdf_bytes_list(agent_id: str, urls: List[str]) -> List[bytes]:
+async def url_to_pdf_bytes_list(agent_id: str, urls: List[str]) -> List[UploadResponse]:
     storage_manager = StorageManager(agent_id)
     results = []
 
