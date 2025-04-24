@@ -75,8 +75,9 @@ async def conversation_node(state: MultiModalAgentState):
         deps=deps,
         message_history=state.get("messages")
     )
-    print(deps.sources)
+ 
     return {
+        "sources": deps.sources,
         "messages": agent.all_messages()
     }
     
