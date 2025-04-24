@@ -10,3 +10,4 @@ class MultiModalAgentState(TypedDict):
     memory_context:str
     workflow:str
     past_conversation_summary:str
+    sources:List[str]
