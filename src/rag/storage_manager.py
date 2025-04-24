@@ -31,7 +31,8 @@ class StorageManager:
         self.s3_manager.upload_file(content, key, self.get_metadata(file))
         return key
     
-    
+    def delete_file(self, key: str):
+        return self.s3_manager.delete_file(key)
     
         
         
