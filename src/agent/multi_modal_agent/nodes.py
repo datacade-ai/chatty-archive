@@ -62,12 +62,12 @@ async def conversation_node(state: MultiModalAgentState):
     available_actions = [ Action(name=integration.apps, app_type=integration.type, app_id=integration.id, description=integration.description) for integration in integrations ]
 
     deps = AgentDependencies(
-        knowledge_bases=state.get("knowledge_bases"),
         agent_id=state.get("agent_id"),
         thread_id=state.get("thread_id"),
         memory_context=state.get("memory_context"),
         past_conversation_summary=state.get("past_conversation_summary"),
-        available_actions=available_actions
+        available_actions=available_actions,
+        sources=[]
     )
 
     agent = await main_agent.run(
@@ -75,8 +75,9 @@ async def conversation_node(state: MultiModalAgentState):
         deps=deps,
         message_history=state.get("messages")
     )
-
+ 
     return {
+        "sources": deps.sources,
         "messages": agent.all_messages()
     }
     
