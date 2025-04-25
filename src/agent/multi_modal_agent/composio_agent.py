@@ -65,29 +65,38 @@ def format_tool_parameters(tools: list):
 
     for tool in tools:
         parameters = tool.parameters
-        if "properties" in parameters:
-            for prop_name, prop in parameters["properties"].items():
-                if prop.get("type") == "array" and "items" not in prop:
-                        prop["items"] = {
-                            "type": "string"
-                        }
-            
-            formatted_tool = {
-                "type": "function",
-                "function": {
-                    "name": tool.name,
-                    "description": tool.description,
-                    "parameters": parameters
+
+        if parameters.get("type") == "array":
+            parameters = {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": parameters.get("items", {})
+                    }
                 }
             }
 
-            tool_metadata[tool.name] = {
-                "api": tool.api,
-                "headers": tool.headers,
-                "request_type": tool.request_type
-            }
+        if not parameters:
+            parameters = {"type": "object", "properties": {}}
 
-            formatted_tools.append(formatted_tool)
+        formatted_tool = {
+            "type": "function",
+            "function": {
+                "name": tool.name,
+                "description": tool.description,
+                "parameters": parameters
+            }
+        }
+
+        tool_metadata[tool.name] = {
+            "api": tool.api,
+            "headers": tool.headers,
+            "request_type": tool.request_type,
+            "original_parameters_type": tool.parameters.get("type")
+        }
+
+        formatted_tools.append(formatted_tool)
 
     return formatted_tools, tool_metadata
 
@@ -196,15 +205,18 @@ def execute_composio_specific_task(tool_call, entity_id):
     tool_message = ToolMessage(result, tool_call_id=tool_call["id"])
     return tool_message
 
-async def execute_curl_tool(tool_call,tool_metadata):
+async def execute_curl_tool(tool_call, tool_metadata):
     tool = tool_metadata.get(tool_call.get('name'))
     args = tool_call.get('args', {})
     request_type = tool.get('request_type')
     url = tool.get('api')
     headers = tool.get('headers')
 
+    if tool.get("original_parameters_type") == "array" and "items" in args:
+        args = args["items"]
+
     async with ClientSession() as session:
-        if request_type.lower() in ['get','delete']:
+        if request_type.lower() in ['get', 'delete']:
             data = {
                 "params": args
             }
@@ -212,7 +224,6 @@ async def execute_curl_tool(tool_call,tool_metadata):
             data = {
                 "json": args
             }
-            
         async with session.request(request_type, url, headers=headers, **data) as response:
             response_text = await response.text()
             tool_message = ToolMessage(response_text, tool_call_id=tool_call["id"])
