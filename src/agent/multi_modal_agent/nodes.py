@@ -59,7 +59,10 @@ async def router_node(state: MultiModalAgentState):
 
 async def conversation_node(state: MultiModalAgentState):
     integrations = Integration.get_integrations_by_entity_id(state.get("agent_id"))
-    available_actions = [ Action(name=integration.apps, app_type=integration.type, app_id=integration.id, description=integration.description) for integration in integrations ]
+    if integrations:
+        available_actions = [ Action(name=integration.apps, app_type=integration.type, app_id=integration.id, description=integration.description) for integration in integrations ]
+    else:
+        available_actions = []
 
     deps = AgentDependencies(
         agent_id=state.get("agent_id"),
