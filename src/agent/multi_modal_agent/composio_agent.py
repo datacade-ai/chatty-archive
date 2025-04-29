@@ -66,7 +66,7 @@ def format_tool_parameters(tools: list):
     for tool in tools:
         parameters = tool.parameters
 
-        if parameters.get("type") == "array":
+        if parameters.get("type") == "array" or tool.metadata.get("arrayWrap", False):
             parameters = {
                 "type": "object",
                 "properties": {
@@ -93,7 +93,7 @@ def format_tool_parameters(tools: list):
             "api": tool.api,
             "headers": tool.headers,
             "request_type": tool.request_type,
-            "original_parameters_type": tool.parameters.get("type")
+            "isArrayWrapped": parameters.get("type") == "array" or tool.metadata.get("arrayWrap", False)
         }
 
         formatted_tools.append(formatted_tool)
@@ -212,7 +212,7 @@ async def execute_curl_tool(tool_call, tool_metadata):
     url = tool.get('api')
     headers = tool.get('headers')
 
-    if tool.get("original_parameters_type") == "array" and "items" in args:
+    if tool.get("isArrayWrapped") and "items" in args:
         args = args["items"]
 
     async with ClientSession() as session:

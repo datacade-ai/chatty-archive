@@ -13,6 +13,7 @@ class CustomIntegrationTool(SupabaseModel):
     api: str
     request_type: str
     custom_integration_id: int
+    metadata: Dict
 
     @classmethod
     def save_tool(cls, tool_data: IntegrationCreate):
