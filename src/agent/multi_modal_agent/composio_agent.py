@@ -62,6 +62,7 @@ async def save_thread_node(state: AgentDependencies):
 def format_tool_parameters(tools: list):
     formatted_tools = []
     tool_metadata = {}
+    is_array_wrapped = False
 
     for tool in tools:
         parameters = tool.parameters
@@ -89,11 +90,14 @@ def format_tool_parameters(tools: list):
             }
         }
 
+        if hasattr(tool, 'metadata') and tool.metadata:
+            is_array_wrapped = tool.metadata.get("arrayWrap", False)
+            
         tool_metadata[tool.name] = {
             "api": tool.api,
             "headers": tool.headers,
             "request_type": tool.request_type,
-            "original_parameters_type": tool.parameters.get("type")
+            "isArrayWrapped": parameters.get("type") == "array" or is_array_wrapped
         }
 
         formatted_tools.append(formatted_tool)
@@ -107,6 +111,7 @@ def get_system_prompt(app_name: str, app_user_guidelines: str):
     As a tool execution assistant, you will be tasked with executing specific tools based on the tasks assigned to you. 
     It is essential to adhere strictly to the guidelines provided for each tool, without deviation.
     The tools you execute are on behalf of your employer, and you have been granted access to internal tools for the purpose of completing tasks as requested.
+    If the tool is executed successfully , do not unncessarily call it again
     
     # Guidelines:
     {guidelines}
@@ -135,8 +140,9 @@ def build_agent(entity_id: str, task: str, app_name: str, app_type: str, app_id:
         tools, tool_metadata = format_tool_parameters(tools)
     
     llm = ChatOpenAI(
-        model="gpt-4.1-mini"
+        model="o4-mini"
     )
+
 
     llm_with_tools = llm.bind_tools(tools)
 
@@ -212,7 +218,7 @@ async def execute_curl_tool(tool_call, tool_metadata):
     url = tool.get('api')
     headers = tool.get('headers')
 
-    if tool.get("original_parameters_type") == "array" and "items" in args:
+    if tool.get("isArrayWrapped") and "items" in args:
         args = args["items"]
 
     async with ClientSession() as session:
