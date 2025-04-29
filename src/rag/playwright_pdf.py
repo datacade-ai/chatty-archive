@@ -16,7 +16,7 @@ def log_memory_usage(stage: str):
     print(f"  VMS (Virtual Memory Size): {memory_info.vms / 1024 / 1024:.2f} MB")
     print(f"  Memory Percent: {process.memory_percent():.2f}%")
 
-async def scroll_to_bottom(page, step=500, delay=200, max_attempts=10):
+async def scroll_to_bottom(page, step=2000, delay=50, max_attempts=3):
     previous_height = await page.evaluate("() => document.body.scrollHeight")
     unchanged_count = 0
     attempt = 0
@@ -34,23 +34,35 @@ async def scroll_to_bottom(page, step=500, delay=200, max_attempts=10):
 async def url_to_pdf_bytes(url: str) -> bytes:
     log_memory_usage("Before browser launch")
     async with async_playwright() as p:
-        browser = await p.chromium.launch()
+        browser = await p.chromium.launch(
+            args=[
+                '--disable-gpu',
+                '--no-sandbox',
+                '--disable-dev-shm-usage',
+                '--disable-setuid-sandbox',
+                '--disable-web-security',
+                '--disable-features=IsolateOrigins,site-per-process',
+                '--disable-site-isolation-trials'
+            ]
+        )
         log_memory_usage("After browser launch")
+        
         page = await browser.new_page(viewport={"width": 1440, "height": 900})
         log_memory_usage("After page creation")
-        await page.goto(url, wait_until='load')
+        
+        await page.goto(url, wait_until='domcontentloaded', timeout=30000)
         await page.emulate_media(media='screen')
   
-        await asyncio.sleep(2)
+        await asyncio.sleep(0.5)  # Minimal wait time
         await scroll_to_bottom(page)
         log_memory_usage("After page load and scroll")
 
         pdf_bytes = await page.pdf(
-            width="1440px",
-            height="2000px",
+            width="800px",
+            height="1000px",
             print_background=True,
-            margin={'top': '0.4in', 'bottom': '0.4in', 'left': '0.4in', 'right': '0.4in'},
-            scale=1
+            margin={'top': '0.1in', 'bottom': '0.1in', 'left': '0.1in', 'right': '0.1in'},
+            scale=0.7  # More aggressive scale reduction
         )
         log_memory_usage("After PDF generation")
 
@@ -83,13 +95,20 @@ async def url_to_pdf_bytes_list(agent_id: str, urls: List[str]) -> List[UploadRe
     results = []
     log_memory_usage("Starting URL processing list")
 
-    for url in urls:
-        try:
-            result = await process_url(url, storage_manager)
-            results.append(result)
-        except Exception as e:
-            print(f"Error processing URL {url}: {str(e)}")
-            continue
+    # Process URLs in parallel with a limit of 3 concurrent processes
+    semaphore = asyncio.Semaphore(3)
+    
+    async def process_with_semaphore(url):
+        async with semaphore:
+            try:
+                return await process_url(url, storage_manager)
+            except Exception as e:
+                print(f"Error processing URL {url}: {str(e)}")
+                return None
+
+    tasks = [process_with_semaphore(url) for url in urls]
+    results = await asyncio.gather(*tasks)
+    results = [r for r in results if r is not None]  # Filter out None results
 
     log_memory_usage("Finished URL processing list")
     return results
