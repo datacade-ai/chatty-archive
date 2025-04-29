@@ -1,5 +1,5 @@
 from src.common.model import SupabaseModel
-from typing import Dict
+from typing import Dict, Optional
 from src.modules.custom_integration.pydantic_models.custom_app_create import IntegrationCreate
 import logfire
 
@@ -13,7 +13,7 @@ class CustomIntegrationTool(SupabaseModel):
     api: str
     request_type: str
     custom_integration_id: int
-    metadata: Dict
+    metadata: Optional[Dict] = None
 
     @classmethod
     def save_tool(cls, tool_data: IntegrationCreate):
