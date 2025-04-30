@@ -3,18 +3,20 @@ import asyncio
 from typing import List
 import psutil
 import os
-from datetime import datetime
 from src.rag.storage_manager import StorageManager
 from src.rag.pydantic_models import UploadResponse
+import logfire
 
 def log_memory_usage(stage: str):
     process = psutil.Process(os.getpid())
     memory_info = process.memory_info()
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    print(f"[{timestamp}] Memory usage at {stage}:")
-    print(f"  RSS (Resident Set Size): {memory_info.rss / 1024 / 1024:.2f} MB")
-    print(f"  VMS (Virtual Memory Size): {memory_info.vms / 1024 / 1024:.2f} MB")
-    print(f"  Memory Percent: {process.memory_percent():.2f}%")
+    logfire.info(
+        "Memory usage at {stage}",
+        stage=stage,
+        rss_mb=memory_info.rss / 1024 / 1024,
+        vms_mb=memory_info.vms / 1024 / 1024,
+        memory_percent=process.memory_percent()
+    )
 
 async def scroll_to_bottom(page, step=2000, delay=50, max_attempts=3):
     previous_height = await page.evaluate("() => document.body.scrollHeight")
@@ -64,6 +66,7 @@ async def url_to_pdf_bytes(url: str) -> bytes:
             margin={'top': '0.1in', 'bottom': '0.1in', 'left': '0.1in', 'right': '0.1in'},
             scale=0.7  # More aggressive scale reduction
         )
+
         log_memory_usage("After PDF generation")
 
         await browser.close()
@@ -80,6 +83,7 @@ async def process_url(url, storage_manager: StorageManager):
         filename=filename,
         content_type="application/pdf"
     )
+    
     log_memory_usage(f"After processing URL: {url}")
 
     return UploadResponse(
@@ -95,7 +99,6 @@ async def url_to_pdf_bytes_list(agent_id: str, urls: List[str]) -> List[UploadRe
     results = []
     log_memory_usage("Starting URL processing list")
 
-    # Process URLs in parallel with a limit of 3 concurrent processes
     semaphore = asyncio.Semaphore(3)
     
     async def process_with_semaphore(url):
@@ -103,12 +106,12 @@ async def url_to_pdf_bytes_list(agent_id: str, urls: List[str]) -> List[UploadRe
             try:
                 return await process_url(url, storage_manager)
             except Exception as e:
-                print(f"Error processing URL {url}: {str(e)}")
+                logfire.error("Error processing URL {url}: {error}", url=url, error=str(e))
                 return None
 
-    tasks = [process_with_semaphore(url) for url in urls]
+    tasks = [ process_with_semaphore(url) for url in urls ]
     results = await asyncio.gather(*tasks)
-    results = [r for r in results if r is not None]  # Filter out None results
+    results = [ r for r in results if r is not None ]
 
     log_memory_usage("Finished URL processing list")
     return results
