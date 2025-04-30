@@ -6,17 +6,24 @@ import os
 from src.rag.storage_manager import StorageManager
 from src.rag.pydantic_models import UploadResponse
 import logfire
+import logging
+from datetime import datetime
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 def log_memory_usage(stage: str):
     process = psutil.Process(os.getpid())
     memory_info = process.memory_info()
-    logfire.info(
-        "Memory usage at {stage}",
-        stage=stage,
-        rss_mb=memory_info.rss / 1024 / 1024,
-        vms_mb=memory_info.vms / 1024 / 1024,
-        memory_percent=process.memory_percent()
-    )
+    timestamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
+    print(f"[{timestamp}] MEMORY USAGE: {stage}")
+    print(f"  RSS: {memory_info.rss / 1024 / 1024:.2f} MB")
+    print(f"  VMS: {memory_info.vms / 1024 / 1024:.2f} MB")
+    print(f"  Memory %: {process.memory_percent():.1f}%")
+    print("---")
 
 async def scroll_to_bottom(page, step=2000, delay=50, max_attempts=3):
     previous_height = await page.evaluate("() => document.body.scrollHeight")
@@ -99,7 +106,7 @@ async def url_to_pdf_bytes_list(agent_id: str, urls: List[str]) -> List[UploadRe
     results = []
     log_memory_usage("Starting URL processing list")
 
-    semaphore = asyncio.Semaphore(3)
+    semaphore = asyncio.Semaphore(5)
     
     async def process_with_semaphore(url):
         async with semaphore:
