@@ -15,7 +15,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-def log_memory_usage(stage: str):
+def log_memory_usage(stage: str, url: str = ""):
     process = psutil.Process(os.getpid())
     memory_info = process.memory_info()
     timestamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
@@ -23,17 +23,36 @@ def log_memory_usage(stage: str):
     print(f"  RSS: {memory_info.rss / 1024 / 1024:.2f} MB")
     print(f"  VMS: {memory_info.vms / 1024 / 1024:.2f} MB")
     print(f"  Memory %: {process.memory_percent():.1f}%")
+    if url:
+        print(f"  URL: {url}")
     print("---")
 
-async def scroll_to_bottom(page, step=2000, delay=50, max_attempts=3):
+async def scroll_to_bottom(page, step=5000, delay=20, max_attempts=2):
+    # First try to jump directly to bottom
+    await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+    await asyncio.sleep(0.1)  # Small wait to let content load
+    
+    # Check if we're actually at the bottom
+    is_at_bottom = await page.evaluate("""
+        () => {
+            return window.innerHeight + window.scrollY >= document.body.scrollHeight;
+        }
+    """)
+    
+    if is_at_bottom:
+        return
+        
+    # If not at bottom, use faster incremental scrolling
     previous_height = await page.evaluate("() => document.body.scrollHeight")
     unchanged_count = 0
     attempt = 0
+    
     while unchanged_count < max_attempts:
         await page.evaluate(f"window.scrollBy(0, {step})")
         await asyncio.sleep(delay / 1000)
         new_height = await page.evaluate("() => document.body.scrollHeight")
         attempt += 1
+        
         if new_height == previous_height:
             unchanged_count += 1
         else:
@@ -41,7 +60,7 @@ async def scroll_to_bottom(page, step=2000, delay=50, max_attempts=3):
         previous_height = new_height
 
 async def url_to_pdf_bytes(url: str) -> bytes:
-    log_memory_usage("Before browser launch")
+    log_memory_usage("Before browser launch", url)
     async with async_playwright() as p:
         browser = await p.chromium.launch(
             args=[
@@ -54,17 +73,23 @@ async def url_to_pdf_bytes(url: str) -> bytes:
                 '--disable-site-isolation-trials'
             ]
         )
-        log_memory_usage("After browser launch")
+        log_memory_usage("After browser launch", url)
         
         page = await browser.new_page(viewport={"width": 1440, "height": 900})
-        log_memory_usage("After page creation")
+        log_memory_usage("After page creation", url)
         
-        await page.goto(url, wait_until='domcontentloaded', timeout=30000)
+        # Wait for both network idle and page load
+        await page.goto(url, wait_until='networkidle', timeout=30000)
         await page.emulate_media(media='screen')
   
-        await asyncio.sleep(0.5)  # Minimal wait time
+        # Wait for any dynamic content to load
+        await page.wait_for_load_state('domcontentloaded')
+        await page.wait_for_load_state('networkidle')
+        
+        # Scroll and wait for content to load
         await scroll_to_bottom(page)
-        log_memory_usage("After page load and scroll")
+        await page.wait_for_load_state('networkidle')
+        log_memory_usage("After page load and scroll", url)
 
         pdf_bytes = await page.pdf(
             width="800px",
@@ -74,14 +99,14 @@ async def url_to_pdf_bytes(url: str) -> bytes:
             scale=0.7  # More aggressive scale reduction
         )
 
-        log_memory_usage("After PDF generation")
+        log_memory_usage("After PDF generation", url)
 
         await browser.close()
-        log_memory_usage("After browser close")
+        log_memory_usage("After browser close", url)
         return pdf_bytes
 
 async def process_url(url, storage_manager: StorageManager):
-    log_memory_usage(f"Starting processing URL: {url}")
+    log_memory_usage(f"Starting processing URL: {url}", url)
     pdf_bytes = await url_to_pdf_bytes(url)
     filename = f"{url.replace('://', '_').replace('/', '_')}.pdf"
 
@@ -91,7 +116,7 @@ async def process_url(url, storage_manager: StorageManager):
         content_type="application/pdf"
     )
     
-    log_memory_usage(f"After processing URL: {url}")
+    log_memory_usage(f"After processing URL: {url}", url)
 
     return UploadResponse(
         id=key,
