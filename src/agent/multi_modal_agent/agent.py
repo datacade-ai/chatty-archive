@@ -26,7 +26,7 @@ class AgentDependencies:
     sources:List = None
 
 main_agent = Agent(
-    model="openai:gpt-4o-mini",
+    model="openai:gpt-4.1",
     deps_type=AgentDependencies
 )
 
