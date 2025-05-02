@@ -46,7 +46,7 @@ class MemoryManager:
         )
         try:
             result = await agent.run(f"Extract memories from the following query if present: {query}")
-            return eval(result)
+            return eval(result.output)
         except Exception as e:
             print(f"Memory extraction failed: {e}")
             return []  
