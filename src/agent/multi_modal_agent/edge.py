@@ -31,9 +31,9 @@ def select_workflow(
 
 def should_store_and_extract_memories(
     state: MultiModalAgentState,
-) -> Literal["memory_extraction_node", "conversation_node"]:
+) -> Literal["memory_injection_node", "memory_extraction_node", "conversation_node"]:
     memory_enabled = False # TODO: get this from the agent settings
     if memory_enabled:
-        return "memory_injection_node"
+        return ["memory_injection_node", "memory_extraction_node"]
     else:
         return "conversation_node"

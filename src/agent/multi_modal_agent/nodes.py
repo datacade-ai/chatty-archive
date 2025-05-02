@@ -96,6 +96,7 @@ async def conversation_node(state: MultiModalAgentState):
         "sources": deps.sources,
         "messages": agent.all_messages()
     }
+    
     return result
     
 def audio_node(state: MultiModalAgentState):
