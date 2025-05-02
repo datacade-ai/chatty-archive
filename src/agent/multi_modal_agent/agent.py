@@ -25,16 +25,16 @@ class AgentDependencies:
     available_actions: Optional[List[Action]] = None
     thread_id: Optional[str] = None
     sources:List = None
+    agent: AgentModel = None
 
 main_agent = Agent(
-    model="openai:gpt-4.1-mini",
+    model="openai:gpt-4.1",
     deps_type=AgentDependencies
 )
 
 @main_agent.system_prompt(dynamic=True)
 def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
-    start_time = time.time()
-    agent = AgentModel.find_one_by(id=ctx.deps.agent_id)
+    agent = ctx.deps.agent
     system_prompt = MAIN_PROMPT.format(
         current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
         main_prompt=agent.main_prompt if agent.main_prompt else "",
@@ -44,7 +44,6 @@ def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
         memory_context=ctx.deps.memory_context if ctx.deps.memory_context else "No relevant memories found",
         past_conversation_summary=ctx.deps.past_conversation_summary if ctx.deps.past_conversation_summary else "No past conversation summary found",
     )
-    print(f"system_prompt took {time.time() - start_time:.2f} seconds")
     return system_prompt
 
 @main_agent.tool

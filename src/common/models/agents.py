@@ -1,5 +1,5 @@
 from src.common.model import SupabaseModel
-
+from typing import Optional
 class Agent(SupabaseModel):
     __table__ = "agents"
     id: str
@@ -7,3 +7,4 @@ class Agent(SupabaseModel):
     special_instructions: str
     welcome_message: str
     main_prompt: str
+    # settings: Optional[dict] = None
