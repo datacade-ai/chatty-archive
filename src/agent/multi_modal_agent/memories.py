@@ -42,16 +42,14 @@ class MemoryManager:
     async def __extract_memories(self,query:str):
         agent = Agent(
             model="groq:llama-3.3-70b-versatile",
-            system_prompt=MEMORY_ANALYSIS_PROMPT,
-            result_type=List[str]
+            system_prompt=MEMORY_ANALYSIS_PROMPT
         )
-
         try:
             result = await agent.run(f"Extract memories from the following query if present: {query}")
-            return result.data
+            return eval(result)
         except Exception as e:
             print(f"Memory extraction failed: {e}")
-            return []  # Return empty list on failure
+            return []  
 
     async def retrieve_memories(self,query:str) -> List[Document]:
         """
