@@ -39,7 +39,7 @@ async def memory_extraction_node(state: MultiModalAgentState):
         try:
             await memory_manager.extract_and_save_memories(state.get("latest_user_message"))
         except Exception as e:
-            pass
+            print(e)
     
     asyncio.create_task(extract_memories())
     

@@ -38,8 +38,6 @@ def system_prompt(ctx:RunContext[AgentDependencies]) -> str:
     system_prompt = MAIN_PROMPT.format(
         current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
         main_prompt=agent.main_prompt if agent.main_prompt else "",
-        special_instructions=agent.special_instructions if agent.special_instructions else "",
-        welcome_message=agent.welcome_message if agent.welcome_message else "",
         available_actions=ctx.deps.available_actions if ctx.deps.available_actions else "No available actions found",
         memory_context=ctx.deps.memory_context if ctx.deps.memory_context else "No relevant memories found",
         past_conversation_summary=ctx.deps.past_conversation_summary if ctx.deps.past_conversation_summary else "No past conversation summary found",
