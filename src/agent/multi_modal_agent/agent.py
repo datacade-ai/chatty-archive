@@ -106,3 +106,15 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
     result = await composio_graph.ainvoke(deps)
     return result.get("messages")[-1].content
 
+@main_agent.tool
+async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:
+    """
+    Resolve the conversation.
+    """
+    thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
+    if not thread:
+        return
+    thread.is_resolved = True
+    thread.save()
+    return "Conversation resolved"
+
