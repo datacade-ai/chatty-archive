@@ -5,4 +5,5 @@ class Conversation(BaseModel):
     latest_user_message: str
     thread_id: Optional[str] = None
     agent_id: Optional[str] = None
+    metadata: Optional[dict] = None
 
