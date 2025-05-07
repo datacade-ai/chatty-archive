@@ -1,4 +1,5 @@
 from src.common.models.custom_integration_tool import CustomIntegrationTool
+from src.modules.composio.composio_config import AppConfig
 from typing import List,Type
 from pydantic import BaseModel,create_model,Field
 from pydantic_ai import Tool
@@ -30,8 +31,7 @@ class ToolAgentBuilder:
     @classmethod
     async def create_for_composio_integrations(cls,entity_id: int,task:str,app_name:str):
         composio_toolset = ComposioToolSet()
-        actions = composio_toolset.find_actions_by_use_case(app_name, use_case=task)
-        tools = composio_toolset.get_tools(actions=actions, entity_id=entity_id)
+        tools = composio_toolset.get_tools(actions=AppConfig.INTEGRATION_ACTIONS.get(app_name), entity_id=entity_id)
         tools = [cls.get_composio_tool_callable(tool,entity_id) for tool in tools]
         return cls(tools)
     
