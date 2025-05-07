@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass,field
 from pydantic_ai import Agent, RunContext
 from src.rag.retriever import Retriever
 from typing import List, Optional
@@ -6,8 +6,9 @@ from src.common.models.agents import Agent as AgentModel
 from src.common.models.conversations import Conversations, Statuses
 from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
 from datetime import datetime
-from src.agent.multi_modal_agent.composio_agent import AgentDependencies as ComposioAgentDependencies, graph as composio_graph, AppDependencies
+from src.agent.tool_agent.agent import AgentDependencies as ComposioAgentDependencies, graph as composio_graph
 from pydantic import BaseModel
+from pydantic_ai.messages import ModelMessagesTypeAdapter
 import time
 
 class Action(BaseModel):
@@ -26,6 +27,7 @@ class AgentDependencies:
     thread_id: Optional[str] = None
     sources:List = None
     agent: AgentModel = None
+    metadata: dict = field(default_factory=dict)
 
 main_agent = Agent(
     model="openai:gpt-4.1",
@@ -81,7 +83,7 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
 
 
 @main_agent.tool
-async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, app:str,app_type:str,app_id:int,user_guidelines:Optional[str] = None):
+async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, app:str,app_type:str,app_id:int,metadata:dict={}):
     """
     This is your tool assistant. You can give it a task and an app it will guide you on how to sucessfully perform the task.
     Args:
@@ -89,29 +91,24 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
         app: The app to perform the task on.
         app_type: The type of app to perform the task on either "composio" or "custom"
         app_id: The id of the app to perform the task on.
-        user_guidelines: The user guidelines for the app.
+        metadata: The metadata for the app. The tool assistant will inform you what you need to pass here if required.
     """
     start_time = time.time()
-    app_dependencies = AppDependencies(
+    deps = ComposioAgentDependencies(
+        entity_id=ctx.deps.agent_id,
+        task=prompt,
         app_name=app,
         app_type=app_type,
         app_id=app_id,
-        app_user_guidelines=user_guidelines
-    )
-
-    deps = ComposioAgentDependencies(
-        agent_id=ctx.deps.agent_id,
-        memory_context=ctx.deps.memory_context,
-        past_conversation_summary=ctx.deps.past_conversation_summary,
-        task =prompt,
-        app_dependencies=app_dependencies,
-        thread_id=ctx.deps.thread_id
+        thread_id=ctx.deps.thread_id,
+        metadata={**ctx.deps.metadata, **metadata}
     )
 
     result = await composio_graph.ainvoke(deps)
-    output = result.get("messages")[-1].content
+    output = ModelMessagesTypeAdapter.validate_python(result.get("messages"))[-1]
     print(f"tool_calling_assistant took {time.time() - start_time:.2f} seconds")
-    return output
+    print("output->",[x.content for x in output.parts])
+    return "\n".join([x.content for x in output.parts])
 
 @main_agent.tool
 async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:

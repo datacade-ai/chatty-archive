@@ -83,7 +83,8 @@ async def conversation_node(state: MultiModalAgentState):
         past_conversation_summary=state.get("past_conversation_summary"),
         available_actions=available_actions,
         agent=state.get("agent"),
-        sources=[]
+        sources=[],
+        metadata=state.get("metadata")
     )
 
     agent = await main_agent.run(
