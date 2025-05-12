@@ -58,7 +58,10 @@ def get_system_prompt(app_name: str, app_user_guidelines: str):
     As a tool execution assistant, you will be tasked with executing specific tools based on the tasks assigned to you. 
     It is essential to adhere strictly to the guidelines provided for each tool, without deviation.
     The tools you execute are on behalf of your employer, and you have been granted access to internal tools for the purpose of completing tasks as requested.
-    If the tool is executed successfully , do not unncessarily call it again
+    
+    If the tool is executed successfully , do not unncessarily call it again.
+    Before calling any tool see if the given task can be completed by past executions. Or a given question can be answered from the past executions.
+    Use the past executions where possible to complete/answer the tasks. 
     
     # Guidelines:
     {guidelines}
