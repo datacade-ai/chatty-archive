@@ -62,6 +62,7 @@ class ToolAgentBuilder:
             
             try:
                 url = tool.api.format(**merged_data)
+                print("url->",url)
                 headers = tool.headers
                 for key,value in metadata.items():
                     headers[key] = value.format(**merged_data)
