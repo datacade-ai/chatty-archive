@@ -52,17 +52,10 @@ class ToolAgentBuilder:
             
             if data.get("items"):
                 data = data.get("items")
-            
-
-            print(reason)
-            print(data)
-            print(type(data))
-
             request_type = tool.request_type
             
             try:
                 url = tool.api.format(**merged_data)
-                print("url->",url)
                 headers = tool.headers
                 for key,value in metadata.items():
                     headers[key] = value.format(**merged_data)
@@ -79,7 +72,6 @@ class ToolAgentBuilder:
                 data = {
                     "json": data
                 }
-            print("data->",data)
             async with ClientSession() as session:
                 async with session.request(request_type, url, headers=headers, **data) as response:
                     response_text = await response.text()
@@ -99,7 +91,7 @@ class ToolAgentBuilder:
         )
     
     @classmethod
-    def create_custom_tool_input_model(cls,schema:dict,name="",**kwargs):
+    def create_custom_tool_input_model(cls,schema:dict,name="embedded_model",**kwargs):
         
         schema_type = schema.get("type")
         
@@ -111,14 +103,17 @@ class ToolAgentBuilder:
             properties = schema.get("properties")
             
             for key,value in properties.items():
+                extra_values = {}
+
                 if key.startswith("_"):
-                    extra_values = {
+                    extra_values = {    
                         "serialization_alias":key
                     }
                     key = key[1:]
 
                 fields[key] = cls.create_custom_tool_input_model(value,**extra_values)
-            return create_model(name,**fields)
+            doc = schema.get("description","")
+            return create_model(name,**fields, __doc__= doc )
 
         elif schema_type == 'array':
             items = schema  .get("items")
