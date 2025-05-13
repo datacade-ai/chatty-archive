@@ -44,7 +44,7 @@ class ToolAgentBuilder:
 
         async def func(data:model,reason:str): # type: ignore
             print("-----")
-            
+
             data = data.model_dump()
             merged_data = {**data, **metadata}
             
@@ -96,18 +96,38 @@ class ToolAgentBuilder:
         )
     
     @classmethod
-    def create_custom_tool_input_model(cls,schema:dict,name=""):
+    def create_custom_tool_input_model(cls,schema:dict,name="",**kwargs):
+        
         schema_type = schema.get("type")
+        
+
         if schema_type == 'object':
             fields = {}
+            extra_values = {}
+
             properties = schema.get("properties")
+            
             for key,value in properties.items():
-                fields[key] = cls.create_custom_tool_input_model(value)
+                if key.startswith("_"):
+                    extra_values = {
+                        "serialization_alias":key
+                    }
+                    key = key[1:]
+
+                fields[key] = cls.create_custom_tool_input_model(value,**extra_values)
             return create_model(name,**fields)
 
         elif schema_type == 'array':
-            items = schema.get("items")
-            return (List[cls.create_custom_tool_input_model(items)],[])
+            items = schema  .get("items")
+
+            if items.get("type") == "object":
+                model = cls.create_custom_tool_input_model(items)
+            elif items.get("type") == "string":
+                model = str
+            elif items.get("type") == "number":
+                model = int
+            
+            return (List[model],Field(default_factory=list))
 
         elif schema_type == 'number':
             return (
@@ -115,9 +135,10 @@ class ToolAgentBuilder:
                 Field(description=schema.get("description"))
             )
         elif schema_type == 'string':
+            
             return (
                 str,
-                Field(description=schema.get("description"))
+                Field(description=schema.get("description"),**kwargs)
             )
     
     @classmethod
