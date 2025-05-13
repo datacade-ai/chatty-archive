@@ -45,7 +45,9 @@ class ToolAgentBuilder:
         async def func(data:model,reason:str): # type: ignore
             print("-----")
 
-            data = data.model_dump()
+            data = data.model_dump(
+                by_alias=True
+            )
             merged_data = {**data, **metadata}
             
             if data.get("items"):
@@ -139,7 +141,7 @@ class ToolAgentBuilder:
             return (
                 str,
                 Field(description=schema.get("description"),**kwargs)
-            )
+            )   
     
     @classmethod
     def get_composio_tool_callable(cls,tool,entity_id:str):
