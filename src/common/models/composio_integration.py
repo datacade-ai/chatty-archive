@@ -14,23 +14,32 @@ class Integration(SupabaseModel):
     apps: str  
     type: str
     description: Optional[str] = None
+    organization_id: str
+    user_id: str
 
     @classmethod
-    def save_integration(cls, agent_id: str, apps: str, type:IntegrationType = IntegrationType.COMPOSIO ):
+    def save_integration(cls, agent_id: str, apps: str, organization_id: str, user_id: str, type:IntegrationType = IntegrationType.COMPOSIO ):
         """Insert or update a Shopify store record in the database"""
         store = cls(
             agent_id=agent_id,
             apps=apps,
-            type=type.value
+            type=type.value,
+            organization_id=organization_id,
+            user_id=user_id
         )
+
+        print("Store: ", store)
 
         store.save_fields(
             {
                 "agent_id": store.agent_id,
                 "apps": store.apps,
-                "type": store.type
+                "type": store.type,
+                "organization_id": store.organization_id,
+                "user_id": store.user_id
             }
         )
+
         return store
 
     @classmethod

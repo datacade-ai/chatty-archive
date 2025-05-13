@@ -4,4 +4,6 @@ class Agent(SupabaseModel):
     id: str
     created_at: str
     main_prompt: str
+    organization_id: str
+    user_id: str
     # settings: Optional[dict] = None
