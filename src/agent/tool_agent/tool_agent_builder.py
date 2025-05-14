@@ -41,13 +41,19 @@ class ToolAgentBuilder:
             tool.parameters,
             tool.name
             )
+        metadata_model = metadata_model_from_tool(tool)
 
-        async def func(data:model,metadata:dict=metadata): # type: ignore
+        if metadata_model is None:
+            metadata_model = create_model("Metadata",**{})
+
+        async def func(data:model,metadata:metadata_model): # type: ignore
             print("-----")
 
             data = data.model_dump(
                 by_alias=True
             )
+            metadata = metadata.model_dump()
+
             merged_data = {**data, **metadata}
             
             if data.get("items"):
@@ -57,7 +63,7 @@ class ToolAgentBuilder:
             try:
                 url = tool.api.format(**merged_data)
                 headers = tool.headers
-                for key,value in metadata.items():
+                for key,value in headers.items():
                     headers[key] = value.format(**merged_data)
             except KeyError as e:
                 raise ModelRetry(
@@ -164,3 +170,25 @@ class ToolAgentBuilder:
             description=tool.description,
             name=tool.name
         )
+
+def metadata_model_from_tool(tool:CustomIntegrationTool):
+    params = []
+    
+    try:
+        tool.api.format(**{})
+    except KeyError as e:
+        params.append(e.args[0])
+    
+    headers = tool.headers
+    for _,value in headers.items():
+        try:
+            value.format(**{})
+        except KeyError as e:
+            params.append(e.args[0])
+    print("params->",params)
+    if len(params) > 0:
+        return create_model(
+            "Metadata",
+            **{param: (str, Field(description=f"{param} for the user. You must provide this")) for param in params}
+        )
+    return None
