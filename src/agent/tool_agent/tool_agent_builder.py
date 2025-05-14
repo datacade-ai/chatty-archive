@@ -36,13 +36,13 @@ class ToolAgentBuilder:
         return cls(tools)
     
     @classmethod
-    def get_tool_callable(cls,tool:CustomIntegrationTool,metadata:dict):
+    def get_tool_callable(cls,tool:CustomIntegrationTool,metadata:dict={}):
         model:Type[BaseModel] = cls.create_custom_tool_input_model(
             tool.parameters,
             tool.name
             )
 
-        async def func(data:model,reason:str): # type: ignore
+        async def func(data:model,metadata:dict=metadata): # type: ignore
             print("-----")
 
             data = data.model_dump(
@@ -87,14 +87,13 @@ class ToolAgentBuilder:
         return Tool(
             func,
             description=tool.description,
-            name=tool.name
+            name=tool.name,
+            max_retries=3
         )
     
     @classmethod
     def create_custom_tool_input_model(cls,schema:dict,name="embedded_model",**kwargs):
-        
         schema_type = schema.get("type")
-        
 
         if schema_type == 'object':
             fields = {}
