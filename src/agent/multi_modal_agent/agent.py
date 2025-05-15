@@ -10,6 +10,7 @@ from src.agent.tool_agent.agent import AgentDependencies as ComposioAgentDepende
 from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 import time
+from src.agent.utils import summarize_and_save_thread
 
 class Action(BaseModel):
     name: str
@@ -118,6 +119,7 @@ async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:
     thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
     if not thread:
         return
+    await summarize_and_save_thread(ctx.deps.thread_id)
     thread.is_resolved = True
     thread.save()
     return "Conversation resolved"
