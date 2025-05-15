@@ -27,41 +27,20 @@ def log_memory_usage(stage: str, url: str = ""):
         print(f"  URL: {url}")
     print("---")
 
-async def scroll_to_bottom(page, step=5000, delay=20, max_attempts=2):
-    # First try to jump directly to bottom
-    await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-    await asyncio.sleep(0.1)  # Small wait to let content load
+async def scroll_to_bottom(page, step=200, delay=200):
+    # Simple slow scroll from top to bottom
+    total_height = await page.evaluate("() => document.body.scrollHeight")
+    current_position = 0
     
-    # Check if we're actually at the bottom
-    is_at_bottom = await page.evaluate("""
-        () => {
-            return window.innerHeight + window.scrollY >= document.body.scrollHeight;
-        }
-    """)
-    
-    if is_at_bottom:
-        return
-        
-    # If not at bottom, use faster incremental scrolling
-    previous_height = await page.evaluate("() => document.body.scrollHeight")
-    unchanged_count = 0
-    attempt = 0
-    
-    while unchanged_count < max_attempts:
+    while current_position < total_height:
         await page.evaluate(f"window.scrollBy(0, {step})")
-        await asyncio.sleep(delay / 1000)
-        new_height = await page.evaluate("() => document.body.scrollHeight")
-        attempt += 1
-        
-        if new_height == previous_height:
-            unchanged_count += 1
-        else:
-            unchanged_count = 0
-        previous_height = new_height
+        current_position += step
+        await asyncio.sleep(delay / 1000)  # Convert delay to seconds
 
 async def url_to_pdf_bytes(url: str) -> bytes:
     log_memory_usage("Before browser launch", url)
-    async with async_playwright() as p:
+    async with async_playwright(
+    ) as p:
         browser = await p.chromium.launch(
             args=[
                 '--disable-gpu',
@@ -79,16 +58,26 @@ async def url_to_pdf_bytes(url: str) -> bytes:
         log_memory_usage("After page creation", url)
         
         # Wait for both network idle and page load
-        await page.goto(url, wait_until='networkidle', timeout=30000)
-        await page.emulate_media(media='screen')
-  
-        # Wait for any dynamic content to load
-        await page.wait_for_load_state('domcontentloaded')
-        await page.wait_for_load_state('networkidle')
+        try:
+            await page.goto(url)
+            await page.emulate_media(media='screen')
+            
+            # Add logging to check page state
+            title = await page.title()
+            logfire.info(f"Page title: {title}")
+            
+            # Check if page is accessible
+            content = await page.content()
+            if not content:
+                logfire.error(f"Page content is empty for URL: {url}")
+                raise Exception("Page content is empty")
+                
+        except Exception as e:
+            logfire.error(f"Error loading page {url}: {str(e)}")
+            raise
         
         # Scroll and wait for content to load
         await scroll_to_bottom(page)
-        await page.wait_for_load_state('networkidle')
         log_memory_usage("After page load and scroll", url)
 
         pdf_bytes = await page.pdf(
