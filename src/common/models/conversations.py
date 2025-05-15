@@ -15,11 +15,12 @@ class Conversations(SupabaseModel):
     id:str
     created_at:str
     updated_at:str
-
+    agent_id:str
     thread_id:str
     status:Statuses
     organization_id:str
     summary:Optional[str] = None
+    is_resolved:bool
 
     class Config:
         use_enum_values = True
