@@ -3,7 +3,7 @@ from pydantic_ai import Agent, RunContext
 from src.rag.retriever import Retriever
 from typing import List, Optional
 from src.common.models.agents import Agent as AgentModel
-from src.common.models.conversations import Conversations, Statuses
+from src.common.models.conversations import Conversations
 from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
 from datetime import datetime
 from src.agent.tool_agent.agent import AgentDependencies as ComposioAgentDependencies, graph as composio_graph
@@ -77,13 +77,17 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
         print(f"transfer_to_human took {time.time() - start_time:.2f} seconds")
         return 
 
-    thread.status = Statuses.HUMAN
-    thread.summary = summary
-    thread.save()
-    result = f"Transferred the conversation to a human. Summary: {summary}"
-    print(f"transfer_to_human took {time.time() - start_time:.2f} seconds")
-    return result
-
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            url=f"{NEXT_PUBLIC_URL}/api/conversation/human-handoff",
+            json={
+                "conversation_id": thread.id
+            }
+        ) as response:
+            response_data = await response.json()
+            print(response_data)
+    
+    return "Conversation transferred to a human"
 
 @main_agent.tool
 async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, app:str,app_type:str,app_id:int,metadata:dict={}):
@@ -117,7 +121,7 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
 async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:
     """
     If the user's issue is resolved get a confirmation from them and resolve the conversation.
-    If the user is not satisfied with you performance you must transfer the conversation to a human.
+    You must resolve the conversations this is one of your main KPIs.
     """
 
     thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
@@ -127,15 +131,8 @@ async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:
     
     await summarize_and_save_thread(ctx.deps.thread_id)
 
-    async with aiohttp.ClientSession() as session:
-        async with session.post(
-            url=f"{NEXT_PUBLIC_URL}/api/conversation/human-handoff",
-            json={
-                "conversation_id": thread.id
-            }
-        ) as response:
-            response_data = await response.json()
-            print(response_data)
-    
+    thread.is_closed = True
+    thread.save()
+
     return "Conversation resolved"
 
