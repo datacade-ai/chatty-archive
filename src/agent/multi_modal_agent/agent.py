@@ -81,7 +81,7 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
         async with session.post(
             url=f"{NEXT_PUBLIC_URL}/api/conversation/human-handoff",
             json={
-                "conversation_id": thread.id
+                "conversationId": thread.id
             }
         ) as response:
             response_data = await response.json()
