@@ -11,6 +11,8 @@ from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 import time
 from src.agent.utils import summarize_and_save_thread
+import aiohttp
+from variables import NEXT_PUBLIC_URL
 
 class Action(BaseModel):
     name: str
@@ -114,13 +116,26 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
 @main_agent.tool
 async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:
     """
-    Resolve the conversation.
+    If the user's issue is resolved get a confirmation from them and resolve the conversation.
+    If the user is not satisfied with you performance you must transfer the conversation to a human.
     """
+
     thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
+    
     if not thread:
         return
+    
     await summarize_and_save_thread(ctx.deps.thread_id)
-    thread.is_resolved = True
-    thread.save()
+
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            url=f"{NEXT_PUBLIC_URL}/api/conversation/human-handoff",
+            json={
+                "conversation_id": thread.id
+            }
+        ) as response:
+            response_data = await response.json()
+            print(response_data)
+    
     return "Conversation resolved"
 
