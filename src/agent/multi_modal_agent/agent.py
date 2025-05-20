@@ -11,6 +11,8 @@ from pydantic_ai.messages import ModelMessagesTypeAdapter
 import time
 import aiohttp
 from variables import NEXT_PUBLIC_URL
+from src.common.models.conversations import Conversations
+
 
 class Action(BaseModel):
     name: str
@@ -68,11 +70,13 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
     Args:
         summary: A summary of the conversation. explaining why the user reached out and what the issue is.
     """
+    conversation = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
+
     async with aiohttp.ClientSession() as session:
         async with session.post(
             url=f"{NEXT_PUBLIC_URL}/api/conversation/human-handoff",
             json={
-                "conversationId": ctx.deps.thread_id
+                "conversationId": conversation.id
             }
         ) as response:
             response_data = await response.json()
@@ -114,11 +118,14 @@ async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:
     If the user's issue is resolved get a confirmation from them and resolve the conversation.
     You must resolve the conversations this is one of your main KPIs.
     """
+
+    conversation = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
+    
     async with aiohttp.ClientSession() as session:
         async with session.post(
             url=f"{NEXT_PUBLIC_URL}/api/conversation/close-conversation",
             json={
-                "conversationId": ctx.deps.thread_id,
+                "conversationId": conversation.id,
                 "isClosed": True
             }
         ) as response:
