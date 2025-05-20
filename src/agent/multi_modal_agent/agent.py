@@ -3,14 +3,12 @@ from pydantic_ai import Agent, RunContext
 from src.rag.retriever import Retriever
 from typing import List, Optional
 from src.common.models.agents import Agent as AgentModel
-from src.common.models.conversations import Conversations
 from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
 from datetime import datetime
 from src.agent.tool_agent.agent import AgentDependencies as ComposioAgentDependencies, graph as composio_graph
 from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 import time
-from src.agent.utils import summarize_and_save_thread
 import aiohttp
 from variables import NEXT_PUBLIC_URL
 
@@ -70,18 +68,11 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
     Args:
         summary: A summary of the conversation. explaining why the user reached out and what the issue is.
     """
-    start_time = time.time()
-    thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
-    
-    if not thread:
-        print(f"transfer_to_human took {time.time() - start_time:.2f} seconds")
-        return 
-
     async with aiohttp.ClientSession() as session:
         async with session.post(
             url=f"{NEXT_PUBLIC_URL}/api/conversation/human-handoff",
             json={
-                "conversationId": thread.id
+                "conversationId": ctx.deps.thread_id
             }
         ) as response:
             response_data = await response.json()
@@ -123,16 +114,16 @@ async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:
     If the user's issue is resolved get a confirmation from them and resolve the conversation.
     You must resolve the conversations this is one of your main KPIs.
     """
-
-    thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
-    
-    if not thread:
-        return
-    
-    await summarize_and_save_thread(ctx.deps.thread_id)
-
-    thread.is_closed = True
-    thread.save()
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            url=f"{NEXT_PUBLIC_URL}/api/conversation/close-conversation",
+            json={
+                "conversationId": ctx.deps.thread_id,
+                "isClosed": True
+            }
+        ) as response:
+            response_data = await response.json()
+            print(response_data)
 
     return "Conversation resolved"
 
