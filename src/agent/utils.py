@@ -43,5 +43,4 @@ async def summarize_and_save_thread(thread_id:str):
     conversation_string = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parsed_messages])
     result = await agent.run(f"Summarize this conversation:\n{conversation_string}")
     
-    conversation.summary = result.data
-    conversation.save()
+    return {"summary":result.data}

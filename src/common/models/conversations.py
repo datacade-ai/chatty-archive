@@ -20,6 +20,7 @@ class Conversations(SupabaseModel):
     status:Statuses
     organization_id:str
     summary:Optional[str] = None
+    channel:str
     is_closed:bool
 
     class Config:
