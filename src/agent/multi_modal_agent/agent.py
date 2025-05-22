@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 import time
 import aiohttp
-from variables import NEXT_PUBLIC_URL
+from variables import NEXT_PUBLIC_URL, NEXT_API_KEY
 from src.common.models.conversations import Conversations
 
 
@@ -72,11 +72,16 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
     """
     conversation = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
 
+    print(f"transferring conversation to human {conversation.id}")
+    
     async with aiohttp.ClientSession() as session:
         async with session.post(
-            url=f"{NEXT_PUBLIC_URL}/api/conversation/human-handoff",
+            url=f"{NEXT_PUBLIC_URL}/api/conversation/internal/human-handoff",
             json={
                 "conversationId": conversation.id
+            },
+            headers={
+                "api-key": NEXT_API_KEY
             }
         ) as response:
             response_data = await response.json()
@@ -109,7 +114,6 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
     result = await composio_graph.ainvoke(deps)
     output = ModelMessagesTypeAdapter.validate_python(result.get("messages"))[-1]
     print(f"tool_calling_assistant took {time.time() - start_time:.2f} seconds")
-    print("output->",[x.content for x in output.parts])
     return "\n".join([x.content for x in output.parts])
 
 @main_agent.tool
@@ -123,10 +127,13 @@ async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:
     
     async with aiohttp.ClientSession() as session:
         async with session.post(
-            url=f"{NEXT_PUBLIC_URL}/api/conversation/close-conversation",
+            url=f"{NEXT_PUBLIC_URL}/api/conversation/internal/close-conversation",
             json={
                 "conversationId": conversation.id,
                 "isClosed": True
+            },
+            headers={
+                "api-key": NEXT_API_KEY
             }
         ) as response:
             response_data = await response.json()
