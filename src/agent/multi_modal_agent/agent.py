@@ -3,14 +3,16 @@ from pydantic_ai import Agent, RunContext
 from src.rag.retriever import Retriever
 from typing import List, Optional
 from src.common.models.agents import Agent as AgentModel
-from src.common.models.conversations import Conversations, Statuses
 from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
 from datetime import datetime
 from src.agent.tool_agent.agent import AgentDependencies as ComposioAgentDependencies, graph as composio_graph
 from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 import time
-from src.agent.utils import summarize_and_save_thread
+import aiohttp
+from variables import NEXT_PUBLIC_URL, NEXT_API_KEY
+from src.common.models.conversations import Conversations
+
 
 class Action(BaseModel):
     name: str
@@ -68,20 +70,24 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
     Args:
         summary: A summary of the conversation. explaining why the user reached out and what the issue is.
     """
-    start_time = time.time()
-    thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
+    conversation = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
+
+    print(f"transferring conversation to human {conversation.id}")
     
-    if not thread:
-        print(f"transfer_to_human took {time.time() - start_time:.2f} seconds")
-        return 
-
-    thread.status = Statuses.HUMAN
-    thread.summary = summary
-    thread.save()
-    result = f"Transferred the conversation to a human. Summary: {summary}"
-    print(f"transfer_to_human took {time.time() - start_time:.2f} seconds")
-    return result
-
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            url=f"{NEXT_PUBLIC_URL}/api/conversation/internal/human-handoff",
+            json={
+                "conversationId": conversation.id
+            },
+            headers={
+                "api-key": NEXT_API_KEY
+            }
+        ) as response:
+            response_data = await response.json()
+            print(response_data)
+    
+    return "Conversation transferred to a human"
 
 @main_agent.tool
 async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, app:str,app_type:str,app_id:int,metadata:dict={}):
@@ -108,19 +114,30 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
     result = await composio_graph.ainvoke(deps)
     output = ModelMessagesTypeAdapter.validate_python(result.get("messages"))[-1]
     print(f"tool_calling_assistant took {time.time() - start_time:.2f} seconds")
-    print("output->",[x.content for x in output.parts])
     return "\n".join([x.content for x in output.parts])
 
 @main_agent.tool
 async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:
     """
-    Resolve the conversation.
+    If the user's issue is resolved get a confirmation from them and resolve the conversation.
+    You must resolve the conversations this is one of your main KPIs.
     """
-    thread = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
-    if not thread:
-        return
-    await summarize_and_save_thread(ctx.deps.thread_id)
-    thread.is_resolved = True
-    thread.save()
+
+    conversation = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
+    
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            url=f"{NEXT_PUBLIC_URL}/api/conversation/internal/close-conversation",
+            json={
+                "conversationId": conversation.id,
+                "isClosed": True
+            },
+            headers={
+                "api-key": NEXT_API_KEY
+            }
+        ) as response:
+            response_data = await response.json()
+            print(response_data)
+
     return "Conversation resolved"
 

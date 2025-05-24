@@ -20,7 +20,8 @@ class Conversations(SupabaseModel):
     status:Statuses
     organization_id:str
     summary:Optional[str] = None
-    is_resolved:bool
+    channel:str
+    is_closed:bool
 
     class Config:
         use_enum_values = True
