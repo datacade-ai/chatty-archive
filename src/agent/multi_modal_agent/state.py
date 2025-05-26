@@ -13,3 +13,4 @@ class MultiModalAgentState(TypedDict):
     sources:List[str]
     agent: Agent
     metadata: Optional[dict] = {}
+    usage: Optional[dict] = {}
