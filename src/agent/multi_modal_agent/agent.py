@@ -6,7 +6,7 @@ from src.common.models.agents import Agent as AgentModel
 from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
 from datetime import datetime
 from src.agent.tool_agent.agent import AgentDependencies as ComposioAgentDependencies, graph as composio_graph
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 import time
 import aiohttp
@@ -21,6 +21,10 @@ class Action(BaseModel):
     description: Optional[str] = None
     user_guidelines: Optional[str] = None
 
+class ToolCall(BaseModel):
+    name: str
+    metadata: dict = Field(default_factory=dict)
+
 @dataclass
 class AgentDependencies:
     agent_id: str
@@ -31,6 +35,7 @@ class AgentDependencies:
     sources:List = None
     agent: AgentModel = None
     metadata: dict = field(default_factory=dict)
+    tools_used: List[ToolCall] = field(default_factory=list)
 
 main_agent = Agent(
     model="openai:gpt-4.1",
@@ -60,6 +65,7 @@ async def get_data(ctx:RunContext[AgentDependencies], question: str) -> str:
     retriever = Retriever()
     answer = await retriever.ask(question,ctx.deps.agent_id)
     ctx.deps.sources = answer.source_nodes
+    ctx.deps.tools_used.append(ToolCall(name="get_data", metadata={"question": question, "answer": answer.response}))
     print(f"get_data took {time.time() - start_time:.2f} seconds")
     return answer.response
 
@@ -87,6 +93,7 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
             response_data = await response.json()
             print(response_data)
     
+    ctx.deps.tools_used.append(ToolCall(name="transfer_to_human", metadata={}))
     return "Conversation transferred to a human"
 
 @main_agent.tool
@@ -114,6 +121,7 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
     result = await composio_graph.ainvoke(deps)
     output = ModelMessagesTypeAdapter.validate_python(result.get("messages"))[-1]
     print(f"tool_calling_assistant took {time.time() - start_time:.2f} seconds")
+    ctx.deps.tools_used.append(ToolCall(name="tool_calling_assistant", metadata={"task": prompt, "app": app, "app_type": app_type, "app_id": app_id, "misc":metadata}))
     return "\n".join([x.content for x in output.parts])
 
 @main_agent.tool
@@ -139,5 +147,6 @@ async def resolve_conversation(ctx:RunContext[AgentDependencies]) -> str:
             response_data = await response.json()
             print(response_data)
 
+    ctx.deps.tools_used.append(ToolCall(name="resolve_conversation", metadata={}))
     return "Conversation resolved"
 

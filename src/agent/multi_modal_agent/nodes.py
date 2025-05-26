@@ -96,7 +96,8 @@ async def conversation_node(state: MultiModalAgentState):
     result = {
         "sources": deps.sources,
         "messages": agent.all_messages(),
-        "usage": agent.usage()
+        "usage": agent.usage(),
+        "tools_used": deps.tools_used
     }
     
     return result
