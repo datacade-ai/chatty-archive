@@ -1,6 +1,6 @@
-from typing import TypedDict,List
+from typing import TypedDict,List,Optional
 from pydantic_ai.messages import ModelMessage
-
+from src.common.models.agents import Agent
 class MultiModalAgentState(TypedDict):
     agent_id: str
     thread_id: str
@@ -11,3 +11,5 @@ class MultiModalAgentState(TypedDict):
     workflow:str
     past_conversation_summary:str
     sources:List[str]
+    agent: Agent
+    metadata: Optional[dict] = {}

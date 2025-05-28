@@ -73,7 +73,7 @@ class UserInvite(SupabaseModel):
             client.auth.admin.invite_user_by_email(
                 email=email,
                 options={
-                    "redirect_to": f"{NEXT_PUBLIC_URL}/sign-up",
+                    "redirect_to": f"{NEXT_PUBLIC_URL}/invite-sign-up",
                     "data": {
                         "organization_id": organization_id,
                         "role": "member"
