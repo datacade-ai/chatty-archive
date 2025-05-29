@@ -7,6 +7,7 @@ from composio_langchain import ComposioToolSet
 from composio.client.enums.action import Action
 from pydantic_ai import Agent, ModelRetry
 from aiohttp import ClientSession
+from src.modules.composio.composio_config import find_customer_by_email
 
 class ToolResult(BaseModel):
     result:str
@@ -32,7 +33,7 @@ class ToolAgentBuilder:
     async def create_for_composio_integrations(cls,entity_id: int,task:str,app_name:str):
         composio_toolset = ComposioToolSet()
         tools = composio_toolset.get_tools(actions=AppConfig.INTEGRATION_ACTIONS.get(app_name), entity_id=entity_id)
-        tools = [cls.get_composio_tool_callable(tool,entity_id) for tool in tools]
+        tools = [cls.get_composio_tool_callable(tool,entity_id,"REDACTED") for tool in tools]
         return cls(tools)
     
     @classmethod
@@ -150,15 +151,18 @@ class ToolAgentBuilder:
             )
     
     @classmethod
-    def get_composio_tool_callable(cls,tool,entity_id:str):
+    def get_composio_tool_callable(cls,tool,entity_id:str,connection_id:str):
         model:Type[BaseModel] = tool.args_schema
 
         def func(data:model,reason:str): # type: ignore
-            composio_toolset = ComposioToolSet()
+            composio_toolset = ComposioToolSet(entity_id=entity_id)
             action_enum = getattr(Action, tool.name)
 
             print("action_enum->",action_enum)
             print("data->",data)
+            print("entity_id->",entity_id)
+            
+
 
             result = composio_toolset.execute_action(
                 action=action_enum,

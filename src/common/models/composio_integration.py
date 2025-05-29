@@ -30,6 +30,8 @@ class Integration(SupabaseModel):
     def save_integration(cls, integration_data: IntegrationCreate):
         """Insert or update an integration record in the database"""
         
+        print("integration_data", integration_data)
+
         store = cls(
             agent_id=integration_data.agent_id,
             apps=integration_data.apps,
