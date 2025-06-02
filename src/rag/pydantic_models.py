@@ -2,6 +2,7 @@ from pydantic import BaseModel
 from typing import List
 
 class SaveUrlsRequest(BaseModel):
+    user_id: str
     agent_id: str
     urls: List[str]
 
