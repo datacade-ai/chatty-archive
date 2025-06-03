@@ -38,7 +38,7 @@ class AgentDependencies:
     tools_used: List[ToolCall] = field(default_factory=list)
 
 main_agent = Agent(
-    model="openai:gpt-4.1",
+    model="openai:gpt-4o",
     deps_type=AgentDependencies
 )
 
