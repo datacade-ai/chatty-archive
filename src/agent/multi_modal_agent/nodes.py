@@ -92,7 +92,7 @@ async def conversation_node(state: MultiModalAgentState):
         deps=deps,
         message_history=state.get("messages")
     )
-
+    print("tools used",len(deps.tools_used))
     result = {
         "sources": deps.sources,
         "messages": agent.all_messages(),

@@ -6,13 +6,14 @@ from src.common.models.agents import Agent as AgentModel
 from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
 from datetime import datetime
 from src.agent.tool_agent.agent import AgentDependencies as ComposioAgentDependencies, graph as composio_graph
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 import time
 import aiohttp
 from variables import NEXT_PUBLIC_URL, NEXT_API_KEY
 from src.common.models.conversations import Conversations
-
+from src.settings import settings
+from src.agent.multi_modal_agent.models import ToolCall
 
 class Action(BaseModel):
     name: str
@@ -20,10 +21,6 @@ class Action(BaseModel):
     app_id:int = None
     description: Optional[str] = None
     user_guidelines: Optional[str] = None
-
-class ToolCall(BaseModel):
-    name: str
-    metadata: dict = Field(default_factory=dict)
 
 @dataclass
 class AgentDependencies:
@@ -38,7 +35,7 @@ class AgentDependencies:
     tools_used: List[ToolCall] = field(default_factory=list)
 
 main_agent = Agent(
-    model="openai:gpt-4.1",
+    model=settings.MAIN_MODEL,
     deps_type=AgentDependencies
 )
 
@@ -65,16 +62,16 @@ async def get_data(ctx:RunContext[AgentDependencies], question: str) -> str:
     retriever = Retriever()
     answer = await retriever.ask(question,ctx.deps.agent_id)
     ctx.deps.sources = answer.source_nodes
-    ctx.deps.tools_used.append(ToolCall(name="get_data", metadata={"question": question, "answer": answer.response}))
+    
+    ctx.deps.tools_used.append(ToolCall(name="knowledge_base", response=answer.response,request=question))
+    
     print(f"get_data took {time.time() - start_time:.2f} seconds")
     return answer.response
 
 @main_agent.tool
-async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> str:
+async def transfer_to_human(ctx:RunContext[AgentDependencies]) -> str:
     """
     Transfer the conversation to a human. If you are unable to handle it or the user askes you to transfer the conversation to a human.
-    Args:
-        summary: A summary of the conversation. explaining why the user reached out and what the issue is.
     """
     conversation = Conversations.find_one_by(thread_id=ctx.deps.thread_id)
 
@@ -93,7 +90,7 @@ async def transfer_to_human(ctx:RunContext[AgentDependencies],summary:str) -> st
             response_data = await response.json()
             print(response_data)
     
-    ctx.deps.tools_used.append(ToolCall(name="transfer_to_human", metadata={}))
+    ctx.deps.tools_used.append(ToolCall(name="transfer_to_human"))
     return "Conversation transferred to a human"
 
 @main_agent.tool
@@ -121,7 +118,9 @@ async def tool_calling_assistant(ctx:RunContext[AgentDependencies],prompt:str, a
     result = await composio_graph.ainvoke(deps)
     output = ModelMessagesTypeAdapter.validate_python(result.get("messages"))[-1]
     print(f"tool_calling_assistant took {time.time() - start_time:.2f} seconds")
-    ctx.deps.tools_used.append(ToolCall(name="tool_calling_assistant", metadata={"task": prompt, "app": app, "app_type": app_type, "app_id": app_id, "misc":metadata}))
+    
+    ctx.deps.tools_used.extend(x for x in result.get("tools"))
+    
     return "\n".join([x.content for x in output.parts])
 
 @main_agent.tool
