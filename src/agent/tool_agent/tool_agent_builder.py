@@ -142,7 +142,12 @@ class ToolAgentBuilder:
             return (
                 str,
                 Field(description=schema.get("description"),**kwargs)
-            )   
+            )
+        elif schema_type == 'boolean':
+            return (
+                bool,
+                Field(description=schema.get("description"),**kwargs)
+            )
     
     @classmethod
     def get_composio_tool_callable(cls,tool,entity_id:str):
