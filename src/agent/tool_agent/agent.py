@@ -7,6 +7,8 @@ from src.common.models.composio_integration import IntegrationType
 from src.agent.multi_modal_agent.prompts import TASK_PROMPTS
 from typing import TypedDict, List, Any
 from pydantic_ai.messages import ModelMessagesTypeAdapter 
+from src.settings import settings
+from src.agent.multi_modal_agent.models import ToolCall
 
 class AgentDependencies(TypedDict):
     thread_id: str
@@ -17,6 +19,7 @@ class AgentDependencies(TypedDict):
     app_id: int
     messages: List[Any] = []
     metadata: dict = {}
+    tools:List[ToolCall] = []
 
 async def check_thread_exists(state: AgentDependencies):
     messages_history = await ToolHistory.find_one(ToolHistory.thread_id == state.get("thread_id"))
@@ -36,7 +39,7 @@ async def check_thread_exists(state: AgentDependencies):
 
     prompt = get_system_prompt(state.get("app_name"), TAREDACTED(state.get("app_name")))
     agent = tool_agent_builder.get_agent_with_tools(
-        model="openai:o4-mini",
+        model=settings.TOOL_CALLING_MODEL,
         system_prompt=prompt
     )
 
@@ -45,8 +48,34 @@ async def check_thread_exists(state: AgentDependencies):
         message_history=ModelMessagesTypeAdapter.validate_python(messages_history.messages) if messages_history else None
     )
 
+    tool_with_no_response:List[ToolCall] = []
+    tools:List[ToolCall] = []
+
+    latest_messages = agent_response.new_messages()
+
+    for x in latest_messages:
+        if x.kind == 'response':
+            for part in x.parts:
+                print(state.get("app_name"))
+                if part.part_kind == 'tool-call':
+                    tool_with_no_response.append(ToolCall(
+                        name=part.tool_name,
+                        request=part.args,
+                        app=state.get("app_name"),
+                        metadata={"tool_call_id":part.tool_call_id}
+                    ))
+        elif x.kind == 'request':
+            for part in x.parts:
+                if part.part_kind == 'tool-return':
+                    tool = next((t for t in tool_with_no_response if t.metadata.get("tool_call_id") == part.tool_call_id), None)
+                    if tool:
+                        tool.response = part.content.result
+                        tool_with_no_response.remove(tool)
+                        tools.append(tool)
+
     return {
-        "messages": ModelMessagesTypeAdapter.dump_python(agent_response.all_messages())
+        "messages": ModelMessagesTypeAdapter.dump_python(agent_response.all_messages()),
+        "tools": tools
     }
 
 async def save_thread_node(state: AgentDependencies):    

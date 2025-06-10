@@ -92,10 +92,13 @@ async def conversation_node(state: MultiModalAgentState):
         deps=deps,
         message_history=state.get("messages")
     )
-
+    usage = agent.usage()
+    print(usage.opentelemetry_attributes())
     result = {
         "sources": deps.sources,
-        "messages": agent.all_messages()
+        "messages": agent.all_messages(),
+        "usage": usage,
+        "tools_used": deps.tools_used
     }
     
     return result
