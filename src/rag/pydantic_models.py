@@ -4,6 +4,7 @@ from typing import List
 class SaveUrlsRequest(BaseModel):
     user_id: str
     agent_id: str
+    organization_id: str
     urls: List[str]
 
 class UploadResponse(BaseModel):
