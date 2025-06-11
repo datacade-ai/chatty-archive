@@ -32,7 +32,6 @@ class ToolAgentBuilder:
     async def create_for_composio_integrations(cls,entity_id: int,task:str,app_name:str):
         composio_toolset = ComposioToolSet()
         tools = composio_toolset.get_tools(actions=AppConfig.INTEGRATION_ACTIONS.get(app_name), entity_id=entity_id)
-        print("tools in making->",tools)
         tools = [cls.get_composio_tool_callable(tool,entity_id) for tool in tools]
         return cls(tools)
     
@@ -48,8 +47,6 @@ class ToolAgentBuilder:
             metadata_model = create_model("Metadata",**{})
 
         async def func(data:model,metadata:metadata_model): # type: ignore
-            print("-----")
-
             data = data.model_dump(
                 by_alias=True
             )
@@ -82,10 +79,6 @@ class ToolAgentBuilder:
             async with ClientSession() as session:
                 async with session.request(request_type, url, headers=headers, **data) as response:
                     response_text = await response.text()
-
-            print(response_text)
-            print(metadata)
-            print("-----")
 
             return ToolResult(
                 result=response_text
@@ -158,8 +151,6 @@ class ToolAgentBuilder:
             composio_toolset = ComposioToolSet(entity_id=entity_id)
             action_enum = getattr(Action, tool.name)
 
-            print("action_enum->",action_enum)
-
             result = composio_toolset.execute_action(
                 action=action_enum,
                 params=data,
@@ -190,7 +181,7 @@ def metadata_model_from_tool(tool:CustomIntegrationTool):
             value.format(**{})
         except KeyError as e:
             params.append(e.args[0])
-    print("params->",params)
+
     if len(params) > 0:
         return create_model(
             "Metadata",
