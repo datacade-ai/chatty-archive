@@ -8,18 +8,6 @@ from src.common.models.knowledge_bases import KnowledgeBaseCreate, KnowledgeBase
 app = FirecrawlApp(api_key=FIRECRAWL_API_KEY)
 
 def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id: str):
-    for url in urls:
-        filename = f"{url.replace('://', '_').replace('/', '_')}.html"
-        knowledge_base_object = KnowledgeBaseCreate(
-            organization_id=organization_id,
-            user_id=user_id,
-            name=filename,
-            status="pending",
-            agent_id=agent_id
-        )
-        KnowledgeBases.save_knowledge_base(knowledge_base_object)
-
-
     app.async_batch_scrape_urls(
         urls=urls,
         formats=["rawHtml"],
@@ -34,6 +22,17 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
             "events": ["started", "page", "completed"]
         }
     )
+
+    for url in urls:
+        filename = f"{url.replace('://', '_').replace('/', '_')}.html"
+        knowledge_base_object = KnowledgeBaseCreate(
+            organization_id=organization_id,
+            user_id=user_id,
+            name=filename,
+            status="pending",
+            agent_id=agent_id
+        )
+        KnowledgeBases.save_knowledge_base(knowledge_base_object)
 
 
 async def process_scraped_page(user_id: str,organization_id: str,agent_id:  str,data: list[dict],type: str):
