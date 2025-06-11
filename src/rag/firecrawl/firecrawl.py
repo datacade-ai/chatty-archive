@@ -4,11 +4,10 @@ from src.rag.storage_manager import StorageManager
 from src.common.supabase_async_client import SupbasebaseAsyncClient
 from variables import FIRECRAWL_API_KEY,FASTAPI_URL
 from src.common.models.knowledge_bases import KnowledgeBaseCreate, KnowledgeBases
+
 app = FirecrawlApp(api_key=FIRECRAWL_API_KEY)
 
 def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id: str):
-    knowledge_bases: List[KnowledgeBases] = []
-
     for url in urls:
         filename = f"{url.replace('://', '_').replace('/', '_')}.html"
         knowledge_base_object = KnowledgeBaseCreate(
@@ -18,10 +17,10 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
             status="pending",
             agent_id=agent_id
         )
-        knowledge_bases.append( KnowledgeBases.save_knowledge_base(knowledge_base_object) )
+        KnowledgeBases.save_knowledge_base(knowledge_base_object)
 
 
-    batch_scrape = app.async_batch_scrape_urls(
+    app.async_batch_scrape_urls(
         urls=urls,
         formats=["rawHtml"],
         only_main_content=True,
@@ -35,8 +34,6 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
             "events": ["started", "page", "completed"]
         }
     )
-    
-    return batch_scrape, knowledge_bases
 
 
 async def process_scraped_page(user_id: str,organization_id: str,agent_id:  str,data: list[dict],type: str):
