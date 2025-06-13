@@ -69,6 +69,9 @@ class ToolAgentBuilder:
                 )
 
             if request_type.lower() in ['get','delete']:
+                for x,y in data.items():
+                    if isinstance(y,bool):
+                        data[x] = str(y).lower()
                 data = {
                     "params": data
                 }
