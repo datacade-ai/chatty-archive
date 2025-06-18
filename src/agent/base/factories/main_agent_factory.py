@@ -3,23 +3,23 @@ from src.settings import settings
 from src.common.models.agents import Agent as AgentModel
 from typing import Callable,Optional,Any
 from pydantic_ai import RunContext, Tool
-from src.agent.multi_modal_agent.prompts import MAIN_PROMPT
+from src.agent.base.prompts import MAIN_PROMPT
 from datetime import datetime
 from src.rag.retriever import Retriever
 from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
 from variables import NEXT_API_KEY, NEXT_PUBLIC_URL
-from src.agent.multi_modal_agent.agent import ComposioAgentDependencies
-from src.agent.multi_modal_agent.agent import composio_graph
 from pydantic_ai.messages import ModelMessagesTypeAdapter
+from src.agent.base.impl.tool_agent_impl import ToolAgentRequest, execute_tool_agent
 
-class BaseAgentFactory:
+class MainAgentFactory:
     def __init__(
             self,
             agent:AgentModel,
             deps_type:type = None,
             thread_id:str = None,
+            **base_agent_kwargs
             ) -> None:
         tools = []
 
@@ -37,7 +37,8 @@ class BaseAgentFactory:
             model=settings.MAIN_MODEL,
             thread_id=thread_id,
             deps_type=deps_type,
-            tools=tools
+            tools=tools,
+            **base_agent_kwargs
         )
         self.agent_model = agent
 
@@ -131,7 +132,7 @@ class BaseAgentFactory:
     @staticmethod
     def get_tool_calling_assistant(thread_id:str,agent_id:str) -> Tool:
         async def tool_func(ctx:RunContext[Any],prompt:str,app:str,app_type:str,app_id:int,metadata:dict={}) -> str:
-                deps = ComposioAgentDependencies(
+                deps = ToolAgentRequest(
                     entity_id=agent_id,
                     task=prompt,
                     app_name=app,
@@ -141,10 +142,10 @@ class BaseAgentFactory:
                     metadata={**ctx.deps.metadata, **metadata}
                 )
 
-                result = await composio_graph.ainvoke(deps)
-                output = ModelMessagesTypeAdapter.validate_python(result.get("messages"))[-1]
+                result = await execute_tool_agent(deps,ctx.usage)
+                output = ModelMessagesTypeAdapter.validate_python(result.messages)[-1]
                 
-                ctx.deps.tools_used.extend(x for x in result.get("tools"))
+                ctx.deps.tools_used.extend(x for x in result.tools)
                 
                 return "\n".join([x.content for x in output.parts])
         

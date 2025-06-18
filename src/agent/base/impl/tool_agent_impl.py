@@ -1,0 +1,82 @@
+from typing import  List
+from src.agent.base.types import ToolCall
+from pydantic import BaseModel
+from src.models.tool_history import ToolHistory
+from src.agent.base.factories.utils import get_system_prompt
+from src.agent.base.factories.tool_agent_factory import ToolAgentFactory
+from src.common.models.composio_integration import IntegrationType
+from src.agent.base.prompts import TASK_PROMPTS
+from pydantic_ai.messages import ModelMessage
+from src.settings import settings
+from pydantic_ai.usage import Usage
+
+class ToolAgentRequest(BaseModel):
+    thread_id: str
+    entity_id: str
+    task: str
+    app_name: str
+    app_type: str
+    app_id: int
+    metadata: dict = {}
+    tools:List[ToolCall] = []
+
+class ToolAgentResponse(BaseModel):
+    messages:List[ModelMessage]
+    tools:List[ToolCall]
+
+async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> ToolAgentResponse:
+    if inputs.app_type == IntegrationType.COMPOSIO.value:
+        tool_agent_builder = await ToolAgentFactory.create_for_composio_integrations(
+            inputs.entity_id, 
+            inputs.task, 
+            inputs.app_name
+        )
+    else:
+        tool_agent_builder = await ToolAgentFactory.create_for_custom_integrations(
+            inputs.app_id,
+            inputs.metadata
+        )
+    
+    prompt = get_system_prompt(inputs.app_name, TAREDACTED(inputs.app_name))
+    agent = tool_agent_builder.get_agent_with_tools(
+        model=settings.TOOL_CALLING_MODEL,
+        system_prompt=prompt,
+        summarize=False,
+        history_model=ToolHistory,
+        usage=usage
+    )
+
+    agent_response = await agent.run(
+        inputs.task
+    )
+
+    tools = get_tool_calls(agent_response.all_messages(),inputs.app_name)
+
+    return ToolAgentResponse(
+        messages=agent_response.all_messages(),
+        tools=tools
+    )
+
+def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
+    tools:List[ToolCall] = []
+    tool_with_no_response:List[ToolCall] = []
+
+    for x in latest_messages:
+        if x.kind == 'response':
+            for part in x.parts:
+                if part.part_kind == 'tool-call':
+                    tool_with_no_response.append(ToolCall(
+                        name=part.tool_name,
+                        request=part.args,
+                        app=app_name,
+                        metadata={"tool_call_id":part.tool_call_id}
+                    ))
+        elif x.kind == 'request':
+            for part in x.parts:
+                if part.part_kind == 'tool-return':
+                    tool = next((t for t in tool_with_no_response if t.metadata.get("tool_call_id") == part.tool_call_id), None)
+                    if tool:
+                        tool.response = part.content.result
+                        tool_with_no_response.remove(tool)
+                        tools.append(tool)
+    return tools

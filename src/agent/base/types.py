@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field
 from typing import Optional, List
 from dataclasses import dataclass, field
 from src.common.models.agents import Agent as AgentModel
+from pydantic_ai.usage import Usage
 
 class ToolCall(BaseModel):
     name: str
@@ -44,5 +45,5 @@ class AgentResponse(BaseModel):
     tools_used: List[ToolCall]
     past_conversation_summary:str
     metadata:dict
-    usage:dict
+    usage:Usage
     sources:List[str]

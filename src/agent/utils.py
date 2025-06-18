@@ -3,7 +3,7 @@ from pydantic_ai.messages import ModelMessage
 from src.models.message_history import MessagesHistory
 from src.common.models.conversations import Conversations
 from pydantic_ai import Agent
-from src.agent.multi_modal_agent.prompts import SUMMARIZE_PROMPT
+from src.agent.base.prompts import SUMMARIZE_PROMPT
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 
 def parse(messages_history: List[ModelMessage]) -> dict:

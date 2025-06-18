@@ -5,16 +5,20 @@ from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter
 from typing import List, Union
 from src.models.message_history import MessagesHistory
 from src.agent.utils import parse
-from src.agent.multi_modal_agent.prompts import SUMMARIZE_PROMPT
+from src.agent.base.prompts import SUMMARIZE_PROMPT
 from beanie.operators import Set
 from src.settings import settings
+from beanie import Document
 
 class Agent(PydanticAgent):
     def __init__(self, *args, **kwargs):
         self.thread_id = kwargs.pop("thread_id", None)
         self.message_summary_trigger = kwargs.pop("message_summary_trigger", settings.TOTAL_MESSAGES_SUMMARY_TRIGGER)
-        super().__init__(*args, **kwargs)
         self.history:MessagesHistory = None
+        self.history_model:Document = kwargs.pop("history_model", MessagesHistory)
+        self.summarize = kwargs.pop("summarize", True)
+        
+        super().__init__(*args, **kwargs)
 
     async def run(self, *args, **kwargs):
         if self.thread_id:
@@ -53,9 +57,8 @@ class Agent(PydanticAgent):
             system_prompt=SUMMARIZE_PROMPT
         )
 
-        conversation = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parse(messages)])
-        
-        if len(messages) > self.message_summary_trigger:
+        if len(messages) > self.message_summary_trigger and self.summarize:
+            conversation = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parse(messages)])
             result = await agent.run(f"Summarize this conversation:\n{conversation}")
             return {
                 "past_conversation_summary": result.data,
@@ -79,10 +82,9 @@ class Agent(PydanticAgent):
         if summary.get("past_conversation_summary") is not None and summary.get("past_conversation_summary") != "":
             data["past_conversation_summary"] = summary.get("past_conversation_summary")
 
-        print(messages)
-        await MessagesHistory.find_one(MessagesHistory.thread_id == self.thread_id).upsert(
+        await self.history_model.find_one(self.history_model.thread_id == self.thread_id).upsert(
             Set(data),
-                on_insert=MessagesHistory(
+                on_insert=self.history_model(
                     thread_id=self.thread_id,   
                     messages=messages,
                 )
