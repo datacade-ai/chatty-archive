@@ -5,13 +5,16 @@ from typing import Callable,Optional,Any
 from pydantic_ai import RunContext, Tool
 from src.agent.base.prompts import MAIN_PROMPT
 from datetime import datetime
-from src.rag.retriever import Retriever
 from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
 from variables import NEXT_API_KEY, NEXT_PUBLIC_URL
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from src.agent.base.impl.tool_agent_impl import ToolAgentRequest, execute_tool_agent
+from src.rag.boto.bedrock_agent_runtime import BedrockAgentRuntimeManager
+from mypy_boto3_bedrock_agent_runtime.type_defs import KnowledgeBaseRetrievalResultTypeDef
+from typing import List
+from src.agent.utils import get_response_from_chunks
 
 class MainAgentFactory:
     def __init__(
@@ -84,13 +87,25 @@ class MainAgentFactory:
     @staticmethod
     def get_knowledge_base_tool(agent:AgentModel) -> Tool:
         async def tool_func(ctx:RunContext[Any],question:str) -> str:
-            retriever = Retriever()
-            answer = await retriever.ask(question,ctx.deps.agent_id)
-            ctx.deps.sources = answer.source_nodes
+            retriever = BedrockAgentRuntimeManager(agent_id=ctx.deps.agent_id)
+            answer : List[KnowledgeBaseRetrievalResultTypeDef] = retriever.retrieve(question)
             
-            ctx.deps.tools_used.append(ToolCall(name="knowledge_base", response=answer.response,request=question))
+            if len(answer) == 0:
+                return "No results found"
+
+            chunks = []
+            sources = set()
             
-            return answer.response
+            for a in answer:
+                chunks.append(a["content"]["text"])
+                sources.add(a["location"]["s3Location"]["uri"])
+
+            response = await get_response_from_chunks(chunks,question)
+            
+            ctx.deps.sources = list(sources)
+            ctx.deps.tools_used.append(ToolCall(name="knowledge_base", response=response,request=question))
+            
+            return response
         
         return Tool(
             name="knowledge_base",

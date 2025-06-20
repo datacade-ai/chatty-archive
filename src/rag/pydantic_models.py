@@ -13,3 +13,7 @@ class UploadResponse(BaseModel):
     file_name: str
     file_size: int
     file_type: str
+
+class DeleteFileRequest(BaseModel):
+    name: str
+    agent_id: str
