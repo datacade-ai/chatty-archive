@@ -47,8 +47,7 @@ async def process_scraped_page(user_id: str,organization_id: str,agent_id:  str,
 
     storage_manager.upload_bytes(
         file_bytes=html,
-        filename=filename,
-        content_type="text/html"
+        filename=filename
     )
 
     KnowledgeBases.mark_knowledge_base_completed(agent_id,filename)

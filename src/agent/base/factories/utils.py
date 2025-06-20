@@ -1,7 +1,7 @@
 from datetime import datetime
 from langchain_openai import ChatOpenAI
 from src.common.models.composio_integration import IntegrationType
-from src.agent.multi_modal_agent.prompts import TASK_PROMPTS
+from src.agent.base.prompts import TASK_PROMPTS
 from src.common.models.custom_integration_tool import CustomIntegrationTool
 from composio_langchain import ComposioToolSet
 

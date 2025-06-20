@@ -6,4 +6,7 @@ class Agent(SupabaseModel):
     main_prompt: str
     organization_id: str
     user_id: str
-    # settings: Optional[dict] = None
+
+    knowledge_base_enabled: bool = True
+    transfer_to_human_enabled: bool = True
+    tool_calling_assistant_enabled: bool = True
