@@ -30,7 +30,7 @@ class StorageManager:
         content = file.file.read() 
         file.file.seek(0)  
         self.s3_manager.upload_file(content, key)
-        self.upload_metadata_file(file.filename)
+        self.upload_metadata_file(key)
         return key
 
     def upload_bytes(self, file_bytes: bytes, filename: str):
