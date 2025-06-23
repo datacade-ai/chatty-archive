@@ -43,7 +43,6 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> ToolAg
         system_prompt=prompt,
         summarize=False,
         history_model=ToolHistory,
-        usage=usage,
         thread_id=inputs.thread_id
     )
 
