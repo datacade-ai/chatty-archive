@@ -34,10 +34,9 @@ class StorageManager:
         return key
 
     def upload_bytes(self, file_bytes: bytes, filename: str):
-        key = f"{self.agent_id}/{filename}"
-        self.s3_manager.upload_file(file_bytes, key)
-        self.upload_metadata_file(f"{self.agent_id}/{filename}")
-        return key
+        self.s3_manager.upload_file(file_bytes, filename)
+        self.upload_metadata_file(filename)
+        return filename
     
     def delete_file(self, key: str):
         self.s3_manager.delete_file(f"{key}.metadata.json")
