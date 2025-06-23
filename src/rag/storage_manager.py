@@ -36,7 +36,7 @@ class StorageManager:
     def upload_bytes(self, file_bytes: bytes, filename: str):
         key = f"{self.agent_id}/{filename}"
         self.s3_manager.upload_file(file_bytes, key)
-        self.upload_metadata_file(filename)
+        self.upload_metadata_file(f"{self.agent_id}/{filename}")
         return key
     
     def delete_file(self, key: str):
@@ -53,8 +53,7 @@ class StorageManager:
             }
         }
         metadata_bytes = json.dumps(metadata).encode("utf-8")
-        metadata_filename = f"{filename}.metadata.json"
-        key = f"{self.agent_id}/{metadata_filename}"
+        key = f"{filename}.metadata.json"
         self.s3_manager.upload_file(metadata_bytes, key)
         return key
 
