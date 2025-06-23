@@ -24,9 +24,9 @@ def parse_kind(kind:str):
     if kind == "text":
         return "ai"
 
-async def summarize_and_save_thread(thread_id:str):
-    messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == thread_id)
-    conversation = Conversations.find_one_by(thread_id=thread_id)
+async def summarize_and_save_thread(conversation_id:str):
+    messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == conversation_id)
+    conversation = Conversations.find_one_by(id=conversation_id)
     
     assert messages_history is not None, "AI has no memory of this conversation"
     assert conversation is not None, "Conversation not found"
