@@ -116,9 +116,9 @@ class MainAgentFactory:
         )
     
     @staticmethod
-    def get_transfer_to_human_tool(thread_id:str) -> Tool:
+    def get_transfer_to_human_tool(conversation_id:str) -> Tool:
         async def tool_func(ctx:RunContext[Any]) -> str:
-            conversation = Conversations.find_one_by(thread_id=thread_id)
+            conversation = Conversations.find_one_by(id=conversation_id)
 
             print(f"transferring conversation to human {conversation.id}")
             
@@ -171,9 +171,9 @@ class MainAgentFactory:
         )
     
     @staticmethod
-    def get_resolve_conversation_tool(thread_id:str) -> Tool:
+    def get_resolve_conversation_tool(conversation_id:str) -> Tool:
         async def tool_func(ctx:RunContext[Any]) -> str:
-            conversation = Conversations.find_one_by(thread_id=thread_id)
+            conversation = Conversations.find_one_by(id=conversation_id)
     
             async with aiohttp.ClientSession() as session:
                 async with session.post(
