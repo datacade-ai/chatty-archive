@@ -28,7 +28,7 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
         knowledge_base_object = KnowledgeBaseCreate(
             organization_id=organization_id,
             user_id=user_id,
-            name=filename,
+            name=f"{agent_id}/{filename}",
             status="pending",
             agent_id=agent_id
         )
