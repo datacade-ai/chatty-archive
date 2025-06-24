@@ -74,7 +74,6 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
         elif x.kind == 'request':
             for part in x.parts:
                 if part.part_kind == 'tool-return':
-                    print("part->",part)
                     tool = next((t for t in tool_with_no_response if t.metadata.get("tool_call_id") == part.tool_call_id), None)
                     if tool:
                         if isinstance(part.content, str):
