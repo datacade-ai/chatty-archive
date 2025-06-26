@@ -20,10 +20,10 @@ class Action(BaseModel):
 
     def __str__(self):
         return f"""
-        Tool set Name: {self.name}
-        App Type: {self.app_type}
-        App ID: {self.app_id}
-        Description: {self.description}
+Tool set Name: {self.name}
+App Type: {self.app_type}
+App ID: {self.app_id}
+Description: {self.description}
         """
 
 @dataclass
@@ -47,3 +47,12 @@ class AgentResponse(BaseModel):
     metadata:dict
     usage:Usage
     sources:List[str]
+
+
+class AvailableActions(BaseModel):
+    actions: List[Action]
+    def __str__(self):
+        actions_str = ""
+        for action in self.actions:
+            actions_str += str(action) + "\n"
+        return actions_str

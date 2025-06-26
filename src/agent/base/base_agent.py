@@ -44,7 +44,7 @@ class Agent(PydanticAgent):
         if self.history:
             return self.history
         else:
-            messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == self.thread_id)
+            messages_history = await self.history_model.find_one(self.history_model.thread_id == self.thread_id)
             if messages_history:
                 self.history = messages_history
                 return messages_history

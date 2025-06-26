@@ -79,7 +79,10 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
                         if isinstance(part.content, str):
                             tool.response = part.content
                         else:
-                            tool.response = part.content.result
+                            try:
+                                tool.response = part.content.result
+                            except (TypeError, AttributeError):
+                                tool.response = part.content.get("result")
                         tool_with_no_response.remove(tool)
                         tools.append(tool)
     return tools
