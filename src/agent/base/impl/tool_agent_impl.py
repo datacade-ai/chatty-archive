@@ -5,7 +5,6 @@ from src.models.tool_history import ToolHistory
 from src.agent.base.factories.utils import get_system_prompt
 from src.agent.base.factories.tool_agent_factory import ToolAgentFactory
 from src.common.models.composio_integration import IntegrationType
-from src.agent.base.prompts import TASK_PROMPTS
 from pydantic_ai.messages import ModelMessage
 from src.settings import settings
 from pydantic_ai.usage import Usage
@@ -37,7 +36,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> ToolAg
             inputs.metadata
         )
     
-    prompt = get_system_prompt(inputs.app_name, TAREDACTED(inputs.app_name))
+    prompt = get_system_prompt(inputs.app_name, "")
     agent = tool_agent_builder.get_agent_with_tools(
         model=settings.TOOL_CALLING_MODEL,
         system_prompt=prompt,
@@ -76,7 +75,13 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
                 if part.part_kind == 'tool-return':
                     tool = next((t for t in tool_with_no_response if t.metadata.get("tool_call_id") == part.tool_call_id), None)
                     if tool:
-                        tool.response = part.content.result
+                        if isinstance(part.content, str):
+                            tool.response = part.content
+                        else:
+                            try:
+                                tool.response = part.content.result
+                            except (TypeError, AttributeError):
+                                tool.response = part.content.get("result")
                         tool_with_no_response.remove(tool)
                         tools.append(tool)
     return tools

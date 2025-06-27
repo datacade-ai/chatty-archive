@@ -168,7 +168,8 @@ class ToolAgentFactory:
         return Tool(
             func,
             description=tool.description,
-            name=tool.name
+            name=tool.name,
+            max_retries=3
         )
 
 def metadata_model_from_tool(tool:CustomIntegrationTool):

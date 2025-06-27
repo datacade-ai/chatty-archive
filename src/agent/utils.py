@@ -48,7 +48,7 @@ async def summarize_and_save_thread(conversation_id:str):
 
 async def get_response_from_chunks(contexts: List[str],user_query:str) -> str:
     agent = Agent(
-        model="groq:llama-3.3-70b-versatile",
+        model="google-gla:gemini-2.REDACTED",
         system_prompt=RAG_RESPONSE_PROMPT
     )
 
