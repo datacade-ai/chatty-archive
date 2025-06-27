@@ -3,7 +3,7 @@ from pydantic_ai.messages import ModelMessage
 from src.models.message_history import MessagesHistory
 from src.common.models.conversations import Conversations
 from pydantic_ai import Agent
-from src.agent.multi_modal_agent.prompts import SUMMARIZE_PROMPT
+from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 
 def parse(messages_history: List[ModelMessage]) -> dict:
@@ -24,9 +24,9 @@ def parse_kind(kind:str):
     if kind == "text":
         return "ai"
 
-async def summarize_and_save_thread(thread_id:str):
-    messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == thread_id)
-    conversation = Conversations.find_one_by(thread_id=thread_id)
+async def summarize_and_save_thread(conversation_id:str):
+    messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == conversation_id)
+    conversation = Conversations.find_one_by(id=conversation_id)
     
     assert messages_history is not None, "AI has no memory of this conversation"
     assert conversation is not None, "Conversation not found"
@@ -44,3 +44,28 @@ async def summarize_and_save_thread(thread_id:str):
     result = await agent.run(f"Summarize this conversation:\n{conversation_string}")
     
     return {"summary":result.data}
+
+
+async def get_response_from_chunks(contexts: List[str],user_query:str) -> str:
+    agent = Agent(
+        model="google-gla:gemini-2.REDACTED",
+        system_prompt=RAG_RESPONSE_PROMPT
+    )
+
+    user_prompt_template = """Here is some additional context:
+    <context>
+    {contexts}
+    </context>
+
+    Please provide an answer to this user query:
+    <query>
+    {user_query}
+    </query>
+
+    The response should be specific and use statistics or numbers when possible."""
+
+    user_prompt = user_prompt_template.format(contexts="\n".join(contexts), user_query=user_query)
+
+    result = await agent.run(user_prompt)
+    
+    return result.data

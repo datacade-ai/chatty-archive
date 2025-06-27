@@ -5,13 +5,14 @@ from pydantic import BaseModel,create_model,Field
 from pydantic_ai import Tool
 from composio_langchain import ComposioToolSet
 from composio.client.enums.action import Action
-from pydantic_ai import Agent, ModelRetry
+from pydantic_ai import ModelRetry
 from aiohttp import ClientSession
+from src.agent.base.base_agent import Agent
 
 class ToolResult(BaseModel):
     result:str
 
-class ToolAgentBuilder:
+class ToolAgentFactory:
     def __init__(self,tools:List[CustomIntegrationTool]):
         self.tools = tools
     
@@ -167,7 +168,8 @@ class ToolAgentBuilder:
         return Tool(
             func,
             description=tool.description,
-            name=tool.name
+            name=tool.name,
+            max_retries=3
         )
 
 def metadata_model_from_tool(tool:CustomIntegrationTool):

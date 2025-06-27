@@ -28,7 +28,7 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
         knowledge_base_object = KnowledgeBaseCreate(
             organization_id=organization_id,
             user_id=user_id,
-            name=filename,
+            name=f"{agent_id}/{filename}",
             status="pending",
             agent_id=agent_id
         )
@@ -43,20 +43,20 @@ async def process_scraped_page(user_id: str,organization_id: str,agent_id:  str,
     storage_manager = StorageManager(agent_id)
     url = data[0].get("metadata",{}).get("sourceURL",None)
     filename = f"{url.replace('://', '_').replace('/', '_')}.html"
+    key = f"{agent_id}/{filename}"
     html  = "\n".join([d.get("rawHtml", "") for d in data])
 
     storage_manager.upload_bytes(
         file_bytes=html,
-        filename=filename,
-        content_type="text/html"
+        filename=key
     )
 
-    KnowledgeBases.mark_knowledge_base_completed(agent_id,filename)
+    KnowledgeBases.mark_knowledge_base_completed(agent_id,key)
 
     await SupbasebaseAsyncClient.send_message_to_channel(channel_name=f"notification-{user_id}",message={
         "message": "URL scraped successfully",
         "url": url,
-        "name":filename,
+        "name":key,
         "agent_id": agent_id,
         "user_id": user_id
     })
