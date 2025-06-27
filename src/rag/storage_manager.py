@@ -1,7 +1,8 @@
-from src.rag.s3_manager import S3Manager
+from src.rag.boto.s3_manager import S3Manager
 import hashlib
 from fastapi import UploadFile
 from typing import BinaryIO
+import json
 
 class StorageManager:
     def __init__(self,agent_id: str):
@@ -28,22 +29,31 @@ class StorageManager:
         key = self.create_key(file)
         content = file.file.read() 
         file.file.seek(0)  
-        self.s3_manager.upload_file(content, key, self.get_metadata(file))
+        self.s3_manager.upload_file(content, key)
+        self.upload_metadata_file(key)
         return key
 
-    def upload_bytes(self, file_bytes: bytes, filename: str, content_type: str):
-        key = f"{self.agent_id}/{filename}"
-        self.s3_manager.upload_file(file_bytes, key, {
-            "filename": filename,
-            "content_type": content_type,
-            "size": str(len(file_bytes)),
-            "agent_id": self.agent_id
-        })
-        return key
+    def upload_bytes(self, file_bytes: bytes, filename: str):
+        self.s3_manager.upload_file(file_bytes, filename)
+        self.upload_metadata_file(filename)
+        return filename
     
     def delete_file(self, key: str):
+        self.s3_manager.delete_file(f"{key}.metadata.json")
         return self.s3_manager.delete_file(key)
     
     def list_files(self):
         return self.s3_manager.list_files(self.agent_id)
+
+    def upload_metadata_file(self, filename: str):
+        metadata = {
+            "metadataAttributes": {
+                "agent_id": self.agent_id
+            }
+        }
+        metadata_bytes = json.dumps(metadata).encode("utf-8")
+        key = f"{filename}.metadata.json"
+        self.s3_manager.upload_file(metadata_bytes, key)
+        return key
+
     

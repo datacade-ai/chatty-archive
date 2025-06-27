@@ -10,24 +10,21 @@ class Message(BaseModel):
 
     @model_validator(mode="before")
     def check_text_or_media(cls, values):
-        text = values.get('text')
         channel = values.get('channel')
         message_type = values.get('message_type')
         metadata = values.get('metadata') or {}
 
-        has_media = channel and message_type and metadata.get('media_id')
-        if text and has_media:
-            raise ValueError("A message cannot have both text and media fields set.")
-        if not text and not has_media:
-            raise ValueError("A message must have either text or all media fields set (media_channel, media_type, metadata['media_id']).")
-
+        if message_type in [MediaType.AUDIO, MediaType.IMAGE]:
+            if not metadata.get('media_id'):
+                raise ValueError("Media message requires media_id in metadata.")
+    
         if channel == Channel.WHATSAPP:
             if not metadata.get('phone_number_id'):
                 raise ValueError("Whatsapp channel requires phone_number_id in metadata.")
         return values
 
     def is_text(self) -> bool:
-        return self.text is not None and not (self.channel and self.message_type and self.metadata and self.metadata.get('media_id'))
+        return self.text is not None and self.message_type == MediaType.TEXT
 
     def is_media(self) -> bool:
         return self.channel is not None and self.message_type is not None and self.metadata is not None and self.metadata.get('media_id') is not None
@@ -37,11 +34,6 @@ class Message(BaseModel):
             return self.metadata.get('media_id')
         return None
 
-    def get_caption(self) -> Optional[str]:
-        if self.metadata:
-            return self.metadata.get('caption')
-        return None
-    
     def get_phone_number_id(self) -> Optional[str]:
         if self.metadata:
             return self.metadata.get('phone_number_id')
