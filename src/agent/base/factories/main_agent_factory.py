@@ -60,6 +60,7 @@ class MainAgentFactory:
             agent_id:str,
             thread_id:str = None,
             deps_type:type = None,
+            **base_agent_kwargs
             ):
         
         agent:Optional[AgentModel] = AgentModel.get_by_id(id = agent_id)
@@ -70,7 +71,8 @@ class MainAgentFactory:
         return cls(
             agent=agent,
             deps_type=deps_type,
-            thread_id=thread_id
+            thread_id=thread_id,
+            **base_agent_kwargs
             )
     
     @staticmethod
