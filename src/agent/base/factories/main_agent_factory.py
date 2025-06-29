@@ -189,6 +189,7 @@ class MainAgentFactory:
                     }
                 ) as response:
                     response_data = await response.json()
+                    print(response.status)
                     print(response_data)
 
             ctx.deps.tools_used.append(ToolCall(name="resolve_conversation", metadata={}))
