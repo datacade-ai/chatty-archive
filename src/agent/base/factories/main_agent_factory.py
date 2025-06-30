@@ -9,7 +9,6 @@ from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
 from variables import NEXT_API_KEY, NEXT_PUBLIC_URL
-from pydantic_ai.messages import ModelMessagesTypeAdapter
 from src.agent.base.impl.tool_agent_impl import ToolAgentRequest, execute_tool_agent
 from src.rag.boto.bedrock_agent_runtime import BedrockAgentRuntimeManager
 from mypy_boto3_bedrock_agent_runtime.type_defs import KnowledgeBaseRetrievalResultTypeDef
@@ -160,11 +159,10 @@ class MainAgentFactory:
                 )
 
                 result = await execute_tool_agent(deps,ctx.usage)
-                output = ModelMessagesTypeAdapter.validate_python(result.messages)[-1]
                 
                 ctx.deps.tools_used.extend(x for x in result.tools)
                 
-                return "\n".join([x.content for x in output.parts])
+                return result
         
         return Tool(
             name="tool_calling_assistant",

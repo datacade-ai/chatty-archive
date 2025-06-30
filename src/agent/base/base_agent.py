@@ -70,6 +70,9 @@ class Agent(PydanticAgent):
                 "messages": messages
             }
     
+    async def purge_memory(self):
+        await self.history_model.find_one(self.history_model.thread_id == self.thread_id).delete()
+    
     async def save_longterm_memory(self,messages:List[ModelMessage]):
         summary = await self.summarize_conversation(messages)
 

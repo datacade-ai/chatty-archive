@@ -1,6 +1,6 @@
 from typing import  List
 from src.agent.base.types import ToolCall
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from src.models.tool_history import ToolHistory
 from src.agent.base.factories.utils import get_system_prompt
 from src.agent.base.factories.tool_agent_factory import ToolAgentFactory
@@ -8,6 +8,7 @@ from src.common.models.composio_integration import IntegrationType
 from pydantic_ai.messages import ModelMessage
 from src.settings import settings
 from pydantic_ai.usage import Usage
+import logfire
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -19,11 +20,18 @@ class ToolAgentRequest(BaseModel):
     metadata: dict = {}
     tools:List[ToolCall] = []
 
-class ToolAgentResponse(BaseModel):
-    messages:List[ModelMessage]
+class AgentExecutionResponse(BaseModel):
+    message:str
     tools:List[ToolCall]
 
-async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> ToolAgentResponse:
+class AgentResponse(BaseModel):
+    response:str = Field(description="The response to the user's request, an answer to the question or a clarification question")
+    task_completed:bool = Field(description="True if the user's task is completed or the question is answered")
+
+    def __str__(self):
+        return self.response
+
+async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentExecutionResponse:
     if inputs.app_type == IntegrationType.COMPOSIO.value:
         tool_agent_builder = await ToolAgentFactory.create_for_composio_integrations(
             inputs.entity_id, 
@@ -42,17 +50,22 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> ToolAg
         system_prompt=prompt,
         summarize=False,
         history_model=ToolHistory,
-        thread_id=inputs.thread_id
+        thread_id=inputs.thread_id,
+        result_type=AgentResponse
     )
 
     agent_response = await agent.run(
         inputs.task
     )
 
+    if agent_response.data.task_completed:
+        logfire.info(f"Task completed for thread {inputs.thread_id}")
+        await agent.purge_memory()
+
     tools = get_tool_calls(agent_response.all_messages(),inputs.app_name)
 
-    return ToolAgentResponse(
-        messages=agent_response.all_messages(),
+    return AgentExecutionResponse(
+        message=agent_response.data.response,
         tools=tools
     )
 
