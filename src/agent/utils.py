@@ -12,10 +12,23 @@ def parse(messages_history: List[ModelMessage]) -> dict:
         for part in message.parts:
             if part.part_kind in ("system-prompt", "tool-call", "tool-return"):
                 continue
-            clean_messages.append({
-                "content":part.content,
-                "role":parse_kind(part.part_kind)
-            })
+            
+            if isinstance(part.content, str):
+                clean_messages.append({
+                    "content":part.content,
+                    "role":parse_kind(part.part_kind)
+                })
+            elif isinstance(part.content, list):
+                data = {
+                            "role":parse_kind(part.part_kind)
+                    }
+                for item in part.content:
+                    if hasattr(item,"media_type"):
+                        data["has_media"] = True
+                    else:
+                        data["content"] = ""
+
+                clean_messages.append(data)
     return clean_messages
 
 def parse_kind(kind:str):
