@@ -7,7 +7,6 @@ from src.agent.base.factories.tool_agent_factory import ToolAgentFactory
 from src.common.models.composio_integration import IntegrationType
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.usage import Usage
-import logfire
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -56,9 +55,9 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         inputs.task
     )
 
-    if agent_response.data.task_completed:
-        logfire.info(f"Task completed for thread {inputs.thread_id}")
-        await agent.purge_memory()
+    # if agent_response.data.task_completed:
+    #     logfire.info(f"Task completed for thread {inputs.thread_id}")
+    #     await agent.purge_memory()
 
     tools = get_tool_calls(agent_response.all_messages(),inputs.app_name)
 
@@ -74,7 +73,7 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
     for x in latest_messages:
         if x.kind == 'response':
             for part in x.parts:
-                if part.part_kind == 'tool-call':
+                if part.part_kind == 'tool-call' and part.tool_name != "final_result":
                     tool_with_no_response.append(ToolCall(
                         name=part.tool_name,
                         request=part.args,
