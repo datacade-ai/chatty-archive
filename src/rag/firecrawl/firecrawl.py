@@ -2,10 +2,10 @@ from firecrawl import FirecrawlApp
 from typing import List
 from src.rag.storage_manager import StorageManager
 from src.common.supabase_async_client import SupbasebaseAsyncClient
-from variables import FIRECRAWL_API_KEY,FASTAPI_URL
 from src.common.models.knowledge_bases import KnowledgeBaseCreate, KnowledgeBases
+from src.settings import settings
 
-app = FirecrawlApp(api_key=FIRECRAWL_API_KEY)
+app = FirecrawlApp(api_key=settings.FIRECRAWL_API_KEY)
 
 def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id: str):
     app.async_batch_scrape_urls(
@@ -13,7 +13,7 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
         formats=["rawHtml"],
         only_main_content=True,
         webhook = {
-            "url": f"{FASTAPI_URL}/knowledge-base/firecrawl/webhook",
+            "url": f"{settings.FASTAPI_URL}/knowledge-base/firecrawl/webhook",
             "metadata": {
                  "user_id": user_id,
                  "agent_id": agent_id,

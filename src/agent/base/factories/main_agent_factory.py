@@ -1,5 +1,4 @@
 from src.agent.base.base_agent import Agent
-from src.settings import settings
 from src.common.models.agents import Agent as AgentModel
 from typing import Callable,Optional,Any
 from pydantic_ai import RunContext, Tool
@@ -8,7 +7,7 @@ from datetime import datetime
 from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
-from variables import NEXT_API_KEY, NEXT_PUBLIC_URL
+from src.settings import settings
 from src.agent.base.impl.tool_agent_impl import ToolAgentRequest, execute_tool_agent
 from src.rag.boto.bedrock_agent_runtime import BedrockAgentRuntimeManager
 from mypy_boto3_bedrock_agent_runtime.type_defs import KnowledgeBaseRetrievalResultTypeDef
@@ -34,9 +33,12 @@ class MainAgentFactory:
         if agent.tool_calling_assistant_enabled:
             tools.append(self.get_tool_calling_assistant(thread_id,agent.id))
         
+        system_prompt_template = MAIN_PROMPT.get("system_prompt")
+        model = MAIN_PROMPT.get("model")
+
         tools.append(self.get_resolve_conversation_tool(thread_id))
         self.agent = Agent(
-            model=settings.MAIN_MODEL,
+            model=model,
             thread_id=thread_id,
             deps_type=deps_type,
             tools=tools,
@@ -44,10 +46,11 @@ class MainAgentFactory:
         )
         self.agent_model = agent
 
+
         @self.agent.system_prompt(dynamic=True)
         def system_prompt(ctx:RunContext[Any]) -> str:
             deps_dict = ctx.deps.__dict__ if hasattr(ctx.deps, '__dict__') else ctx.deps
-            return MAIN_PROMPT.format(
+            return system_prompt_template.format(
                 **deps_dict,
                 main_prompt=agent.main_prompt if agent.main_prompt else "",
                 current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
@@ -125,12 +128,12 @@ class MainAgentFactory:
             
             async with aiohttp.ClientSession() as session:
                 async with session.post(
-                    url=f"{NEXT_PUBLIC_URL}/api/conversation/internal/human-handoff",
+                    url=f"{settings.NEXT_PUBLIC_URL}/api/conversation/internal/human-handoff",
                     json={
                         "conversationId": conversation.id
                     },
                     headers={
-                        "api-key": NEXT_API_KEY
+                        "api-key": settings.NEXT_API_KEY
                     }
                 ) as response:
                     response_data = await response.json()
@@ -177,13 +180,13 @@ class MainAgentFactory:
     
             async with aiohttp.ClientSession() as session:
                 async with session.post(
-                    url=f"{NEXT_PUBLIC_URL}/api/conversation/internal/close-conversation",
+                    url=f"{settings.NEXT_PUBLIC_URL}/api/conversation/internal/close-conversation",
                     json={
                         "conversationId": conversation.id,
                         "isClosed": True
                     },
                     headers={
-                        "api-key": NEXT_API_KEY
+                        "api-key": settings.NEXT_API_KEY
                     }
                 ) as response:
                     response_data = await response.json()
