@@ -2,8 +2,8 @@ from src.agent.base.base_agent import Agent
 from src.common.models.agents import Agent as AgentModel
 from typing import Optional,Any
 from pydantic_ai import RunContext, Tool
-from src.agent.base.prompts import MAIN_PROMPT
 from datetime import datetime
+from src.agent.base.prompts import get_kwargs
 from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
@@ -33,8 +33,9 @@ class MainAgentFactory:
         if agent.tool_calling_assistant_enabled:
             tools.append(self.get_tool_calling_assistant(thread_id,agent.id))
         
-        system_prompt_template = MAIN_PROMPT.get("system_prompt")
-        model = MAIN_PROMPT.get("model")
+        prompt_kwargs = get_kwargs("Main Agent", label=settings.ENVIRONMENT)
+        system_prompt_template = prompt_kwargs.get("system_prompt")
+        model = prompt_kwargs.get("model")
 
         tools.append(self.get_resolve_conversation_tool(thread_id))
         self.agent = Agent(
