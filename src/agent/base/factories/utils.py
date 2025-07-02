@@ -52,7 +52,7 @@ def format_tool_parameters(tools: list):
     return formatted_tools, tool_metadata
 
 def get_system_prompt(app_name: str, app_user_guidelines: str):
-    model_kwargs = get_kwargs(app_name, label=settings.ENVIRONMENT)
+    model_kwargs = get_kwargs("Tool Agent", label=settings.ENVIRONMENT)
     system_prompt = model_kwargs.get("system_prompt")
 
     guidelines = TAREDACTED(app_name, "")    

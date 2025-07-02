@@ -1,6 +1,6 @@
 from src.agent.base.base_agent import Agent
 from src.common.models.agents import Agent as AgentModel
-from typing import Callable,Optional,Any
+from typing import Optional,Any
 from pydantic_ai import RunContext, Tool
 from src.agent.base.prompts import MAIN_PROMPT
 from datetime import datetime
@@ -76,17 +76,6 @@ class MainAgentFactory:
             thread_id=thread_id,
             **base_agent_kwargs
             )
-    
-    @staticmethod
-    def get_system_prompt_runnable(agent:AgentModel) -> Callable[[RunContext],str]:
-        def system_prompt(ctx:RunContext[Any]) -> str:
-            deps_dict = ctx.deps.__dict__ if hasattr(ctx.deps, '__dict__') else ctx.deps
-            return MAIN_PROMPT.format(
-                deps_dict,
-                main_prompt=agent.main_prompt if agent.main_prompt else "",
-                current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
-            )
-        return system_prompt
 
     @staticmethod
     def get_knowledge_base_tool(agent:AgentModel) -> Tool:
