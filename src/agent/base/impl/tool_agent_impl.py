@@ -6,7 +6,6 @@ from src.agent.base.factories.utils import get_system_prompt
 from src.agent.base.factories.tool_agent_factory import ToolAgentFactory
 from src.common.models.composio_integration import IntegrationType
 from pydantic_ai.messages import ModelMessage
-from src.settings import settings
 from pydantic_ai.usage import Usage
 import logfire
 
@@ -46,8 +45,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
     
     prompt = get_system_prompt(inputs.app_name, "")
     agent = tool_agent_builder.get_agent_with_tools(
-        model=settings.TOOL_CALLING_MODEL,
-        system_prompt=prompt,
+        **prompt,
         summarize=False,
         history_model=ToolHistory,
         thread_id=inputs.thread_id,

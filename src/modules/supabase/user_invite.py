@@ -1,6 +1,6 @@
 from src.common.model import SupabaseModel, client
 from fastapi import HTTPException
-from variables import NEXT_PUBLIC_URL
+from src.settings import settings
 
 class UserInvite(SupabaseModel):
     __table__ = 'users'
@@ -73,7 +73,7 @@ class UserInvite(SupabaseModel):
             client.auth.admin.invite_user_by_email(
                 email=email,
                 options={
-                    "redirect_to": f"{NEXT_PUBLIC_URL}/invite-sign-up",
+                    "redirect_to": f"{settings.NEXT_PUBLIC_URL}/invite-sign-up",
                     "data": {
                         "organization_id": organization_id,
                         "role": "member"
