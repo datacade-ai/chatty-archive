@@ -25,7 +25,7 @@ class ToolAgentFactory:
 
     @classmethod
     async def create_for_custom_integrations(cls,app_id: int,metadata:dict={}):
-        tools = CustomIntegrationTool.get_tools_by_custom_integration_id(app_id)
+        tools = CustomIntegrationTool.get_active_tools_by_custom_integration_id(app_id)
         tools = [cls.get_tool_callable(tool,metadata) for tool in tools]
         return cls(tools)
     

@@ -14,6 +14,7 @@ class CustomIntegrationTool(SupabaseModel):
     request_type: str
     custom_integration_id: int
     metadata: Optional[Dict] = None
+    is_active: bool = True
 
     @classmethod
     def save_tool(cls, tool_data: IntegrationCreate):
@@ -55,6 +56,6 @@ class CustomIntegrationTool(SupabaseModel):
         return tool
 
     @classmethod
-    def get_tools_by_custom_integration_id(cls, custom_integration_id: int):
-        tools = cls.find_by(custom_integration_id=custom_integration_id)
+    def get_active_tools_by_custom_integration_id(cls, custom_integration_id: int):
+        tools = cls.find_by(custom_integration_id=custom_integration_id, is_active=True)
         return tools
