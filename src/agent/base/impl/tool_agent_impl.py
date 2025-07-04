@@ -44,26 +44,27 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         )
     
     prompt = get_system_prompt(inputs.app_name, "")
+    prompt["model"] = "groq:qwen/qwen3-32b"
     agent = tool_agent_builder.get_agent_with_tools(
         **prompt,
         summarize=False,
         history_model=ToolHistory,
         thread_id=inputs.thread_id,
-        result_type=AgentResponse
+        # result_type=AgentResponse
     )
 
     agent_response = await agent.run(
         inputs.task
     )
 
-    if agent_response.data.task_completed:
-        logfire.info(f"Task completed for thread {inputs.thread_id}")
-        await agent.purge_memory()
+    # if agent_response.data.task_completed:
+    #     logfire.info(f"Task completed for thread {inputs.thread_id}")
+    #     await agent.purge_memory()
 
     tools = get_tool_calls(agent_response.all_messages(),inputs.app_name)
 
     return AgentExecutionResponse(
-        message=agent_response.data.response,
+        message=agent_response.data,
         tools=tools
     )
 
