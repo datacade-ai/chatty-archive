@@ -25,6 +25,7 @@ class Integration(SupabaseModel):
     description: Optional[str] = None
     organization_id: str
     user_id: str
+    is_active: bool
 
     @classmethod
     def save_integration(cls, integration_data: IntegrationCreate):
@@ -53,7 +54,7 @@ class Integration(SupabaseModel):
         return store
 
     @classmethod
-    def get_integrations_by_entity_id(cls, entity_id: str):
+    def get_active_integrations_by_entity_id(cls, entity_id: str):
         """Retrieve a store record by entity ID"""
         logfire.info(f"Retrieving store by entity ID: {entity_id}")
-        return cls.find_by(agent_id=entity_id)
+        return cls.find_by(agent_id=entity_id, is_active=True)
