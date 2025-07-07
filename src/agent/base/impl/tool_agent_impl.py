@@ -7,7 +7,8 @@ from src.agent.base.factories.tool_agent_factory import ToolAgentFactory
 from src.common.models.composio_integration import IntegrationType
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.usage import Usage
-# import logfire
+from pydantic_ai.exceptions import ModelHTTPError
+import logfire
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -44,21 +45,30 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         )
     
     prompt = get_system_prompt(inputs.app_name, "")
+
     prompt["model"] = "groq:qwen/qwen3-32b"
     agent = tool_agent_builder.get_agent_with_tools(
         **prompt,
         summarize=False,
         history_model=ToolHistory,
-        thread_id=inputs.thread_id,
-        # result_type=AgentResponse
+        thread_id=inputs.thread_id
     )
 
-    agent_response = await agent.run(
-        inputs.task
-    )
+    for x in range(3):
+        try:
+            agent_response = await agent.run(
+                inputs.task
+            )
+            break
+        except ModelHTTPError as e:
+            logfire.error(f"Error executing tool agent trying again ({x+1}/3): {e}")
 
-    # if agent_response.data.task_completed:
-    #     logfire.info(f"Task completed for thread {inputs.thread_id}")
+    if agent_response is None:
+        return AgentExecutionResponse(
+            message="There was an error executing the tool agent, please try again later",
+            tools=[]
+        )
+
     await agent.purge_memory()
 
     tools = get_tool_calls(agent_response.all_messages(),inputs.app_name)
