@@ -1,5 +1,5 @@
 from pydantic import BaseModel, model_validator
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from src.modules.transcription.enum import MediaType, Channel
 
 class Message(BaseModel):
@@ -41,7 +41,7 @@ class Message(BaseModel):
     
 
 class Conversation(BaseModel):
-    latest_user_message: Message
+    latest_user_message: List[Message]
     thread_id: Optional[str] = None
     agent_id: Optional[str] = None
     metadata: Optional[dict] = {}

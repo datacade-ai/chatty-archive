@@ -1,13 +1,14 @@
 from typing import  List
 from src.agent.base.types import ToolCall
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from src.models.tool_history import ToolHistory
 from src.agent.base.factories.utils import get_system_prompt
 from src.agent.base.factories.tool_agent_factory import ToolAgentFactory
 from src.common.models.composio_integration import IntegrationType
 from pydantic_ai.messages import ModelMessage
-from src.settings import settings
 from pydantic_ai.usage import Usage
+from pydantic_ai.exceptions import ModelHTTPError
+import logfire
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -19,11 +20,18 @@ class ToolAgentRequest(BaseModel):
     metadata: dict = {}
     tools:List[ToolCall] = []
 
-class ToolAgentResponse(BaseModel):
-    messages:List[ModelMessage]
+class AgentExecutionResponse(BaseModel):
+    message:str
     tools:List[ToolCall]
 
-async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> ToolAgentResponse:
+class AgentResponse(BaseModel):
+    response:str = Field(description="The response to the user's request, an answer to the question or a clarification question")
+    task_completed:bool = Field(description="True if the user's task is completed or the question is answered")
+
+    def __str__(self):
+        return self.response
+
+async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentExecutionResponse:
     if inputs.app_type == IntegrationType.COMPOSIO.value:
         tool_agent_builder = await ToolAgentFactory.create_for_composio_integrations(
             inputs.entity_id, 
@@ -37,22 +45,36 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> ToolAg
         )
     
     prompt = get_system_prompt(inputs.app_name, "")
+
+    prompt["model"] = "groq:qwen/qwen3-32b"
     agent = tool_agent_builder.get_agent_with_tools(
-        model=settings.TOOL_CALLING_MODEL,
-        system_prompt=prompt,
+        **prompt,
         summarize=False,
         history_model=ToolHistory,
         thread_id=inputs.thread_id
     )
 
-    agent_response = await agent.run(
-        inputs.task
-    )
+    for x in range(3):
+        try:
+            agent_response = await agent.run(
+                inputs.task
+            )
+            break
+        except ModelHTTPError as e:
+            logfire.error(f"Error executing tool agent trying again ({x+1}/3): {e}")
+
+    if agent_response is None:
+        return AgentExecutionResponse(
+            message="There was an error executing the tool agent, please try again later",
+            tools=[]
+        )
+
+    await agent.purge_memory()
 
     tools = get_tool_calls(agent_response.all_messages(),inputs.app_name)
 
-    return ToolAgentResponse(
-        messages=agent_response.all_messages(),
+    return AgentExecutionResponse(
+        message=agent_response.data,
         tools=tools
     )
 
@@ -63,7 +85,7 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
     for x in latest_messages:
         if x.kind == 'response':
             for part in x.parts:
-                if part.part_kind == 'tool-call':
+                if part.part_kind == 'tool-call' and part.tool_name != "final_result":
                     tool_with_no_response.append(ToolCall(
                         name=part.tool_name,
                         request=part.args,
