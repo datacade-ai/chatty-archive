@@ -159,7 +159,7 @@ class MainAgentFactory:
         
         return Tool(
             name="tool_calling_assistant",
-            description="""Use this tool to guide you on how to sucessfully perform the task.""",
+            description="""Talk to the tool agent to execute tasks and gather requirements so you can ask the user in order to perform the tasks.""",
             function=tool_func
         )
     
