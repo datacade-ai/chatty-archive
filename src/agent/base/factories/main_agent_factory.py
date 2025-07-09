@@ -54,7 +54,7 @@ class MainAgentFactory:
             return system_prompt_template.format(
                 **deps_dict,
                 main_prompt=agent.main_prompt if agent.main_prompt else "",
-                current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
+                current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M"),
             )            
         
     @classmethod

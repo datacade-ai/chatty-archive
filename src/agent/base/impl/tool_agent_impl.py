@@ -9,6 +9,7 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.usage import Usage
 from pydantic_ai.exceptions import ModelHTTPError
 import logfire
+from pydantic_ai.models.groq import GroqModelSettings
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -46,12 +47,15 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
     
     prompt = get_system_prompt(inputs.app_name, "")
 
-    prompt["model"] = "groq:qwen/qwen3-32b"
+    # prompt["model"] = "groq:qwen/qwen3-32b"
+    settings = GroqModelSettings(groq_reasoning_format='parsed')
+
     agent = tool_agent_builder.get_agent_with_tools(
         **prompt,
         summarize=False,
         history_model=ToolHistory,
-        thread_id=inputs.thread_id
+        thread_id=inputs.thread_id,
+        model_settings=settings
     )
 
     for x in range(3):
@@ -61,6 +65,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
             )
             break
         except ModelHTTPError as e:
+            print(e)
             logfire.error(f"Error executing tool agent trying again ({x+1}/3): {e}")
 
     if agent_response is None:
