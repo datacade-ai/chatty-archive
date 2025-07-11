@@ -3,6 +3,11 @@ from typing import Optional, List
 from dataclasses import dataclass, field
 from src.common.models.agents import Agent as AgentModel
 from pydantic_ai.usage import Usage
+from src.common.models.composio_integration_tool import ComposioIntegrationTool
+from src.common.models.custom_integration_tool import CustomIntegrationTool
+from src.agent.base.prompts import get_kwargs
+from src.settings import settings
+from jinja2 import Template
 
 class ToolCall(BaseModel):
     name: str
@@ -17,14 +22,22 @@ class Action(BaseModel):
     app_id:int = None
     description: Optional[str] = None
     user_guidelines: Optional[str] = None
+    composio_integration_tool: Optional[List[ComposioIntegrationTool]] = []
+    custom_integration_tool: Optional[List[CustomIntegrationTool]] = []
 
     def __str__(self):
-        return f"""
-Tool set Name: {self.name}
-App Type: {self.app_type}
-App ID: {self.app_id}
-Description: {self.description}
-        """
+        kwargs = get_kwargs("actions", label=settings.ENVIRONMENT)
+        template = Template(kwargs.get("system_prompt"))
+        prompt_injection = template.render(
+            name=self.name,
+            app_type=self.app_type,
+            app_id=self.app_id,
+            description=self.description,
+            composio_integration_tool=self.composio_integration_tool,
+            custom_integration_tool=self.custom_integration_tool
+        )
+        
+        return prompt_injection
 
 @dataclass
 class AgentDependencies:
