@@ -47,7 +47,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
     
     prompt = get_system_prompt(inputs.app_name, "")
 
-    # prompt["model"] = "groq:qwen/qwen3-32b"
+    # prompt["model"] = "openai:o4-mini"
     settings = GroqModelSettings(groq_reasoning_format='parsed')
 
     agent = tool_agent_builder.get_agent_with_tools(
@@ -57,6 +57,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         thread_id=inputs.thread_id,
         model_settings=settings
     )
+    agent_response = None
 
     for x in range(3):
         try:
