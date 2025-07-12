@@ -32,7 +32,12 @@ class Scenario(BaseModel):
     trigger_description: str
     logic_flow: List[LogicFlowItem]
 
+class Guidelines(BaseModel):
+    complex_issues: List[str]
+    resolution_steps: List[str]
+    response_guidelines: List[str]
 
 class ConfigRoot(BaseModel):
     personality: Personality
     scenarios: List[Scenario]
+    guidelines: Guidelines
