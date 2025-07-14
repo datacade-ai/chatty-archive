@@ -12,7 +12,7 @@ class Language(BaseModel):
 class ConfigRoot(BaseModel):
     identity: str
     objective: str
-    tone: List[ToneItem]
+    tone: ToneItem
     emoji: str
     language: Language
     response: List[str]
