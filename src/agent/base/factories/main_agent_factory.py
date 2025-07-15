@@ -54,7 +54,7 @@ class MainAgentFactory:
             return system_prompt_template.format(
                 **deps_dict,
                 main_prompt=agent.main_prompt if agent.main_prompt else "",
-                current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z"),
+                current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M"),
             )            
         
     @classmethod
@@ -159,7 +159,7 @@ class MainAgentFactory:
         
         return Tool(
             name="tool_calling_assistant",
-            description="""Use this tool to guide you on how to sucessfully perform the task.""",
+            description="""Talk to the tool agent to execute tasks and gather requirements so you can ask the user in order to perform the tasks.""",
             function=tool_func
         )
     

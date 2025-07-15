@@ -1,8 +1,10 @@
 from src.common.model import SupabaseModel
-from typing import Optional
+from typing import Optional,List
 import logfire
 from enum import Enum
 from pydantic import BaseModel
+from src.common.models.composio_integration_tool import ComposioIntegrationTool
+from src.common.models.custom_integration_tool import CustomIntegrationTool
 
 class IntegrationType(Enum):
     CUSTOM = "custom"
@@ -15,6 +17,7 @@ class IntegrationCreate(BaseModel):
     user_id: str
     description: str
     type: IntegrationType = IntegrationType.COMPOSIO
+    
 
 class Integration(SupabaseModel):
     __table__ = 'integration'
@@ -26,6 +29,8 @@ class Integration(SupabaseModel):
     organization_id: str
     user_id: str
     is_active: bool
+    composio_integration_tool: List[ComposioIntegrationTool] = []
+    custom_integration_tool: List[CustomIntegrationTool] = []
 
     @classmethod
     def save_integration(cls, integration_data: IntegrationCreate):
@@ -57,4 +62,8 @@ class Integration(SupabaseModel):
     def get_active_integrations_by_entity_id(cls, entity_id: str):
         """Retrieve a store record by entity ID"""
         logfire.info(f"Retrieving store by entity ID: {entity_id}")
-        return cls.find_by(agent_id=entity_id, is_active=True)
+        return cls.find_by(
+            '*,composio_integration_tool(*,composio_action!action_id(*)),custom_integration_tool(*)',
+            agent_id=entity_id, 
+            is_active=True
+            )
