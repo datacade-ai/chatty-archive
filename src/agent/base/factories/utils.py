@@ -60,7 +60,7 @@ def get_system_prompt(app_name: str, app_user_guidelines: str):
         guidelines += f"\n{app_user_guidelines}"
 
     formatted_prompt = system_prompt.format(
-        date_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        date_time=datetime.now().strftime("%Y-%m-%d %H:%M"),
         guidelines=guidelines        
     )
 

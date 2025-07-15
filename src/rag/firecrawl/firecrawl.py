@@ -7,6 +7,12 @@ from src.settings import settings
 
 app = FirecrawlApp(api_key=settings.FIRECRAWL_API_KEY)
 
+def sanitize_url_to_filename(url: str) -> str:
+    filename = url.replace('://', '_').replace('/', '_')
+    if not filename.endswith('.html'):
+        filename += '.html'
+    return filename
+
 def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id: str):
     app.async_batch_scrape_urls(
         urls=urls,
@@ -24,7 +30,7 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
     )
 
     for url in urls:
-        filename = f"{url.replace('://', '_').replace('/', '_')}.html"
+        filename = sanitize_url_to_filename(url)
         knowledge_base_object = KnowledgeBaseCreate(
             organization_id=organization_id,
             user_id=user_id,
@@ -35,14 +41,14 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
         KnowledgeBases.save_knowledge_base(knowledge_base_object)
 
 
-async def process_scraped_page(user_id: str,organization_id: str,agent_id:  str,data: list[dict],type: str):
+async def process_scraped_page(user_id: str,agent_id:  str,data: list[dict],type: str):
 
     if type != "batch_scrape.page":
         return
 
     storage_manager = StorageManager(agent_id)
     url = data[0].get("metadata",{}).get("sourceURL",None)
-    filename = f"{url.replace('://', '_').replace('/', '_')}.html"
+    filename = sanitize_url_to_filename(url)
     key = f"{agent_id}/{filename}"
     html  = "\n".join([d.get("rawHtml", "") for d in data])
 
