@@ -48,13 +48,16 @@ async def summarize_and_save_thread(conversation_id:str):
         ModelMessagesTypeAdapter.validate_python(messages_history.messages)
     )
 
-    agent = Agent(
-        model="groq:llama-3.3-70b-versatile",
-        system_prompt=SUMMARIZE_PROMPT
-    )
+    try:
+        agent = Agent(
+            model="groq:llama-3.3-70b-versatile",
+            system_prompt=SUMMARIZE_PROMPT
+        )
 
-    conversation_string = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parsed_messages])
-    result = await agent.run(f"Summarize this conversation:\n{conversation_string}")
+        conversation_string = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parsed_messages])
+        result = await agent.run(f"Summarize this conversation:\n{conversation_string}")
+    except Exception as e:
+        return {"summary":"summary" }
     
     return {"summary":result.data}
 
