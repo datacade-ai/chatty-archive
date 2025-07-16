@@ -68,3 +68,13 @@ class Integration(SupabaseModel):
             is_active=True
             )
         return data
+
+    @classmethod
+    def get_composio_integration_tools_by_app_name(cls, agent_id: str, app_name: str):
+        """Retrieve composio integration tools by app name"""
+        return cls.find_one_by(
+            '*,composio_integration_tool(*,composio_action!action_id(*))',
+            agent_id=agent_id,
+            is_active=True,
+            apps=app_name
+        )
