@@ -10,6 +10,7 @@ from pydantic_ai.usage import Usage
 from pydantic_ai.exceptions import ModelHTTPError
 import logfire
 from pydantic_ai.models.groq import GroqModelSettings
+from pydantic_ai.agent import AgentRunResult
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -55,9 +56,11 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         summarize=False,
         history_model=ToolHistory,
         thread_id=inputs.thread_id,
-        model_settings=settings
+        model_settings=settings,
+        result_type=AgentResponse
     )
-    agent_response = None
+
+    agent_response:AgentRunResult[AgentResponse] = None
 
     for x in range(3):
         try:
@@ -75,12 +78,13 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
             tools=[]
         )
 
-    await agent.purge_memory()
+    if agent_response.data.task_completed:
+        await agent.purge_memory()
 
     tools = get_tool_calls(agent_response.all_messages(),inputs.app_name)
 
     return AgentExecutionResponse(
-        message=agent_response.data,
+        message=agent_response.data.response,
         tools=tools
     )
 

@@ -6,3 +6,4 @@ class ComposioAction(SupabaseModel):
     id:int
     action_name:str
     tools_needed:List[str]
+    description:str
