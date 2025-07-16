@@ -18,3 +18,4 @@ class ConfigRoot(BaseModel):
     response: List[str]
     complex: List[str]
     resolution: List[str]
+    metadata: dict

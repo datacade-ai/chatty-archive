@@ -62,8 +62,9 @@ class Integration(SupabaseModel):
     def get_active_integrations_by_entity_id(cls, entity_id: str):
         """Retrieve a store record by entity ID"""
         logfire.info(f"Retrieving store by entity ID: {entity_id}")
-        return cls.find_by(
+        data = cls.find_by(
             '*,composio_integration_tool(*,composio_action!action_id(*)),custom_integration_tool(*)',
             agent_id=entity_id, 
             is_active=True
             )
+        return data
