@@ -27,7 +27,7 @@ class Action(BaseModel):
 
     def __str__(self):
         kwargs = get_kwargs("actions", label=settings.ENVIRONMENT)
-        template = Template(kwargs.get("system_prompt"))
+        template = Template(kwargs.get("system_prompt"),trim_blocks=True,lstrip_blocks=True)
         prompt_injection = template.render(
             name=self.name,
             app_type=self.app_type,
