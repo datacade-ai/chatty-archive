@@ -38,17 +38,17 @@ def parse_kind(kind:str):
         return "ai"
 
 async def summarize_and_save_thread(conversation_id:str):
-    messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == conversation_id)
-    conversation = Conversations.find_one_by(id=conversation_id)
-    
-    assert messages_history is not None, "AI has no memory of this conversation"
-    assert conversation is not None, "Conversation not found"
-
-    parsed_messages = parse(
-        ModelMessagesTypeAdapter.validate_python(messages_history.messages)
-    )
-
     try:
+        messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == conversation_id)
+        conversation = Conversations.find_one_by(id=conversation_id)
+        
+        assert messages_history is not None, "AI has no memory of this conversation"
+        assert conversation is not None, "Conversation not found"
+
+        parsed_messages = parse(
+            ModelMessagesTypeAdapter.validate_python(messages_history.messages)
+        )
+
         agent = Agent(
             model="groq:llama-3.3-70b-versatile",
             system_prompt=SUMMARIZE_PROMPT
@@ -56,7 +56,7 @@ async def summarize_and_save_thread(conversation_id:str):
 
         conversation_string = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parsed_messages])
         result = await agent.run(f"Summarize this conversation:\n{conversation_string}")
-    except Exception as e:
+    except Exception as _:
         return {"summary":"summary" }
     
     return {"summary":result.data}
