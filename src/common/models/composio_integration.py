@@ -28,7 +28,7 @@ class Integration(SupabaseModel):
     description: Optional[str] = None
     organization_id: str
     user_id: str
-    is_active: bool
+    is_active: bool = True
     composio_integration_tool: List[ComposioIntegrationTool] = []
     custom_integration_tool: List[CustomIntegrationTool] = []
 
