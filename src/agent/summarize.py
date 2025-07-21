@@ -11,8 +11,8 @@ from jinja2 import Template
 
 
 class TagsModel(BaseModel):
-    tag:str = Field(description="A tag for the conversation")
-    subtags:list[str] = Field(description="A list of subtags for the conversation")
+    tagName:str = Field(description="A tag for the conversation")
+    subTags:list[str] = Field(description="A list of subtags for the conversation")
 
 class AgentSummary(BaseModel):
     summary:str = Field(description="A summary of the conversation")
