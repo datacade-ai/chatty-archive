@@ -1,6 +1,7 @@
 from src.common.models.custom_integration_tool import CustomIntegrationTool
 from src.common.models.composio_integration import Integration
-from src.modules.composio.composio_config import AppConfig
+from src.modules.composio.custom_tools.shopify import ShopifyTools
+from src.agent.utils import get_connection_info
 from typing import List,Type
 from pydantic import BaseModel,create_model,Field
 from pydantic_ai import Tool
@@ -40,8 +41,35 @@ class ToolAgentFactory:
         for tool in integration.composio_integration_tool:
             tools_needed.update(tool.composio_action.tools_needed)
 
-        tools = composio_toolset.get_tools(actions=list(tools_needed), entity_id=entity_id)
-        tools = [cls.get_composio_tool_callable(tool,entity_id) for tool in tools]
+        creds = await get_connection_info("REDACTED","shopify-testing")
+
+        tools = []
+        
+        # Create Shopify tools if it's a Shopify integration
+        if app_name.lower() == "shopify":
+
+            print("creds->",creds)
+
+            domain = creds.get("connection_config", {}).get("subdomain", "")
+            api_key = creds.get("credentials", {}).get("apiKey", "")
+            
+            # Mapping of tool names to their corresponding static methods
+            shopify_tool_mapping = {
+                "find_products_by_title": ShopifyTools.get_find_products_by_title,
+                "find_products_by_id": ShopifyTools.get_find_products_by_id,
+                "find_order_by_id": ShopifyTools.get_find_order_by_id,
+                "create_shopify_customer": ShopifyTools.get_create_shopify_customer,
+                "find_customer_by_identifier": ShopifyTools.get_find_customer_by_identifier,
+                "create_shopify_order": ShopifyTools.get_create_shopify_order,
+                "find_order_by_customer": ShopifyTools.get_find_order_by_customer,
+            }
+            
+            # Only create tools that are in tools_needed
+            for tool_name in tools_needed:
+                if tool_name in shopify_tool_mapping:
+                    tool_func = shopify_tool_mapping[tool_name]
+                    tool = tool_func(domain, api_key)
+                    tools.append(tool)
         
         return cls(tools)
     
