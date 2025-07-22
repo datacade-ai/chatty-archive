@@ -20,3 +20,16 @@ async def create_tags_from_description(description:str) -> TagsList:
     result = await agent.run(description)
     
     return result.data
+
+class EnrichTagList(BaseModel):
+    tags: List[str] = Field(description="The list of sub tags for the tag")
+
+async def enrich_tag(tag:str):
+    prompt = get_kwargs("enrich tag",label=settings.ENVIRONMENT)
+    agent = Agent(
+        model=prompt.get("model"),
+        system_prompt=prompt.get("system_prompt"),
+        result_type=EnrichTagList
+    )
+    result = await agent.run(tag)
+    return result.data
