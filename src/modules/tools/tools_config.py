@@ -1,0 +1,21 @@
+from src.modules.tools.custom_tools.shopify import ShopifyTools
+from pydantic import BaseModel
+
+TOOLS_MAPPER = {
+    "find_products_by_title": ShopifyTools.get_find_products_by_title,
+    "find_products_by_id": ShopifyTools.get_find_products_by_id,
+    "find_order_by_id": ShopifyTools.get_find_order_by_id,
+    "create_shopify_customer": ShopifyTools.get_create_shopify_customer,
+    "find_customer_by_identifier": ShopifyTools.get_find_customer_by_identifier,
+    "create_shopify_order": ShopifyTools.get_create_shopify_order,
+    "find_order_by_customer": ShopifyTools.get_find_order_by_customer
+}
+
+App_Mapper = {
+    "shopify": "shopify-api-key"
+}
+
+class AppConnection(BaseModel):
+    app_name: str
+    agent_id: str
+    organization_id: str

@@ -1,12 +1,10 @@
+from src.modules.tools.nango.nango_rest_service import NangoRestService
+from src.modules.tools.tools_config import TOOLS_MAPPER, App_Mapper
 from src.common.models.custom_integration_tool import CustomIntegrationTool
-from src.common.models.composio_integration import Integration
-from src.modules.composio.custom_tools.shopify import ShopifyTools
-from src.agent.utils import get_connection_info
+from src.common.models.external_integration import Integration
 from typing import List,Type
 from pydantic import BaseModel,create_model,Field
 from pydantic_ai import Tool
-from composio_langchain import ComposioToolSet
-from composio.client.enums.action import Action
 from pydantic_ai import ModelRetry
 from aiohttp import ClientSession
 from src.agent.base.base_agent import Agent
@@ -32,44 +30,29 @@ class ToolAgentFactory:
         return cls(tools)
     
     @classmethod
-    async def create_for_composio_integrations(cls,entity_id: str,task:str,app_name:str):
-        composio_toolset = ComposioToolSet()
+    async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str):
         tools_needed = set()
 
-        integration = Integration.get_composio_integration_tools_by_app_name(entity_id,app_name)
+        integration = Integration.get_app_integration_tools_by_app_name(entity_id,app_name)
 
-        for tool in integration.composio_integration_tool:
-            tools_needed.update(tool.composio_action.tools_needed)
+        for tool in integration.external_integration_tool:
+            tools_needed.update(tool.external_action.tools_needed)
 
-        creds = await get_connection_info("REDACTED","shopify-testing")
+        if not integration.oauth_external_id:
+            raise Exception("OAuth external ID is not set for this integration")
+
+        creds = await NangoRestService.get_connection_info(integration.oauth_external_id,App_Mapper[app_name])
 
         tools = []
         
-        # Create Shopify tools if it's a Shopify integration
-        if app_name.lower() == "shopify":
-
-            print("creds->",creds)
-
-            domain = creds.get("connection_config", {}).get("subdomain", "")
-            api_key = creds.get("credentials", {}).get("apiKey", "")
-            
-            # Mapping of tool names to their corresponding static methods
-            shopify_tool_mapping = {
-                "find_products_by_title": ShopifyTools.get_find_products_by_title,
-                "find_products_by_id": ShopifyTools.get_find_products_by_id,
-                "find_order_by_id": ShopifyTools.get_find_order_by_id,
-                "create_shopify_customer": ShopifyTools.get_create_shopify_customer,
-                "find_customer_by_identifier": ShopifyTools.get_find_customer_by_identifier,
-                "create_shopify_order": ShopifyTools.get_create_shopify_order,
-                "find_order_by_customer": ShopifyTools.get_find_order_by_customer,
-            }
-            
-            # Only create tools that are in tools_needed
-            for tool_name in tools_needed:
-                if tool_name in shopify_tool_mapping:
-                    tool_func = shopify_tool_mapping[tool_name]
-                    tool = tool_func(domain, api_key)
-                    tools.append(tool)
+        domain = creds.get("connection_config", {}).get("subdomain", "")
+        api_key = creds.get("credentials", {}).get("apiKey", "")
+                
+        for tool_name in tools_needed:
+            if tool_name in TOOLS_MAPPER:
+                tool_func = TOOLS_MAPPER[tool_name]
+                tool = tool_func(domain, api_key)
+                tools.append(tool)
         
         return cls(tools)
     
@@ -184,31 +167,6 @@ class ToolAgentFactory:
                 Field(description=schema.get("description"),**kwargs)
             )
     
-    @classmethod
-    def get_composio_tool_callable(cls,tool,entity_id:str):
-        model:Type[BaseModel] = tool.args_schema
-
-        def func(data:model,reason:str): # type: ignore
-            composio_toolset = ComposioToolSet(entity_id=entity_id)
-            action_enum = getattr(Action, tool.name)
-
-            result = composio_toolset.execute_action(
-                action=action_enum,
-                params=data,
-                entity_id=entity_id
-            )
-
-            return ToolResult(
-                result=str(result)
-            )
-
-        return Tool(
-            func,
-            description=tool.description,
-            name=tool.name,
-            max_retries=3
-        )
-
 def metadata_model_from_tool(tool:CustomIntegrationTool):
     params = []
     

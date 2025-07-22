@@ -1,5 +1,4 @@
 from typing import List
-import aiohttp
 from pydantic_ai.messages import ModelMessage
 from src.models.message_history import MessagesHistory
 from src.common.models.conversations import Conversations
@@ -86,27 +85,3 @@ async def get_response_from_chunks(contexts: List[str],user_query:str) -> str:
     result = await agent.run(user_prompt)
     
     return result.data
-
-
-async def get_connection_info(
-    connection_id: str, 
-    provider_config_key: str, 
-) -> dict:
-
-    url = f"https://example.invalid{connection_id}"
-    headers = {
-        "Authorization": f"Bearer {os.getenv('NANGO_BEARER_TOKEN')}"
-    }
-    params = {
-        "provider_config_key": provider_config_key
-    }
-    
-    async with aiohttp.ClientSession() as session:
-        async with session.get(url, headers=headers, params=params) as response:
-            if response.status == 200:
-                data = await response.json()
-                print("data->",data)
-                return data
-            else:
-                response_text = await response.text()
-                raise Exception(f"Request failed with status {response.status}: {response_text}")

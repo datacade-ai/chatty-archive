@@ -1,9 +1,5 @@
 from datetime import datetime
-from langchain_openai import ChatOpenAI
-from src.common.models.composio_integration import IntegrationType
 from src.agent.base.prompts import TASK_PROMPTS, get_kwargs
-from src.common.models.custom_integration_tool import CustomIntegrationTool
-from composio_langchain import ComposioToolSet
 from src.settings import settings
 
 def format_tool_parameters(tools: list):
@@ -68,22 +64,3 @@ def get_system_prompt(app_name: str, app_user_guidelines: str):
         "system_prompt": formatted_prompt,
         "model": model_kwargs.get("model")
     }
-
-def build_agent(entity_id: str, task: str, app_name: str, app_type: str, app_id: int):
-    tool_metadata = {}
-    
-    if app_type == IntegrationType.COMPOSIO.value:
-        composio_toolset = ComposioToolSet()
-        actions = composio_toolset.find_actions_by_use_case(app_name, use_case=task)
-        tools = composio_toolset.get_tools(actions=actions, entity_id=entity_id)
-    else:
-        tools = CustomIntegrationTool.get_tools_by_custom_integration_id(app_id)
-        tools, tool_metadata = format_tool_parameters(tools)
-    
-    llm = ChatOpenAI(
-        model="o4-mini"
-    )
-
-    llm_with_tools = llm.bind_tools(tools)
-
-    return llm_with_tools, tool_metadata

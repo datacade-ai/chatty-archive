@@ -1,7 +1,7 @@
 from src.common.model import SupabaseModel
 
-class ComposioApp(SupabaseModel):
-    __table__ = "composio_app"
+class ExternalApp(SupabaseModel):
+    __table__ = "external_app"
     id: int
     app_id: str
     app_name: str

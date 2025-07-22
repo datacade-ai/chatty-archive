@@ -3,11 +3,11 @@ from typing import Optional, List
 from dataclasses import dataclass, field
 from src.common.models.agents import Agent as AgentModel
 from pydantic_ai.usage import Usage
-from src.common.models.composio_integration_tool import ComposioIntegrationTool
 from src.common.models.custom_integration_tool import CustomIntegrationTool
 from src.agent.base.prompts import get_kwargs
 from src.settings import settings
 from jinja2 import Template
+from src.common.models.external_integration_tool import ExternalIntegrationTool
 
 class ToolCall(BaseModel):
     name: str
@@ -22,7 +22,7 @@ class Action(BaseModel):
     app_id:int = None
     description: Optional[str] = None
     user_guidelines: Optional[str] = None
-    composio_integration_tool: Optional[List[ComposioIntegrationTool]] = []
+    external_integration_tool: Optional[List[ExternalIntegrationTool]] = []
     custom_integration_tool: Optional[List[CustomIntegrationTool]] = []
 
     def __str__(self):
@@ -33,7 +33,7 @@ class Action(BaseModel):
             app_type=self.app_type,
             app_id=self.app_id,
             description=self.description,
-            composio_integration_tool=self.composio_integration_tool,
+            external_integration_tool=self.external_integration_tool,
             custom_integration_tool=self.custom_integration_tool
         )
         
