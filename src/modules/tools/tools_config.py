@@ -1,4 +1,5 @@
 from src.modules.tools.custom_tools.shopify import ShopifyTools
+
 from pydantic import BaseModel
 
 TOOLS_MAPPER = {
@@ -12,7 +13,8 @@ TOOLS_MAPPER = {
 }
 
 App_Mapper = {
-    "shopify": "shopify-api-key"
+    "shopify": "shopify-api-key",
+    "freshdesk":"freshdesk"
 }
 
 class AppConnection(BaseModel):
