@@ -44,9 +44,10 @@ class ToolAgentFactory:
         creds = await NangoRestService.get_connection_info(integration.oauth_external_id,App_Mapper[app_name])
 
         tools = []
-        
+     
         domain = creds.get("connection_config", {}).get("subdomain", "")
-        api_key = creds.get("credentials", {}).get("apiKey", "")
+        api_key = creds.get("credentials", {}).get("apiKey", "") or creds.get("credentials", {}).get("username", "")
+
                 
         for tool_name in tools_needed:
             if tool_name in TOOLS_MAPPER:
