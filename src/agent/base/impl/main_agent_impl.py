@@ -2,7 +2,7 @@
 from src.modules.transcription.transcription import get_media_input
 from src.agent.base.factories.main_agent_factory import MainAgentFactory
 from src.agent.base.types import AgentDependencies
-from src.common.models.composio_integration import Integration
+from src.common.models.external_integration import Integration
 from src.agent.base.types import Action, AgentResponse, AvailableActions
 from src.agent.models.conversation import Conversation
 from src.agent.utils import parse
@@ -22,8 +22,6 @@ async def execute_main_agent(input:Conversation):
 
     integrations = Integration.get_active_integrations_by_entity_id(input.agent_id)
     
-    #TODO: use the composio_integration_tool and custom_integration_tool to buil the appropriate prompt for the agent
- 
     if integrations:
         available_actions = [ 
             Action(
@@ -31,7 +29,7 @@ async def execute_main_agent(input:Conversation):
                 app_type=integration.type, 
                 app_id=integration.id, 
                 description=integration.description,
-                composio_integration_tool=integration.composio_integration_tool,
+                external_integration_tool=integration.external_integration_tool,
                 custom_integration_tool=integration.custom_integration_tool
                 ) for integration in integrations 
             ]

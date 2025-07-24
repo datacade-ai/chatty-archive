@@ -1,10 +1,10 @@
+from src.modules.tools.nango.nango_rest_service import NangoRestService
+from src.modules.tools.tools_config import TOOLS_MAPPER, App_Mapper
 from src.common.models.custom_integration_tool import CustomIntegrationTool
-from src.modules.composio.composio_config import AppConfig
+from src.common.models.external_integration import Integration
 from typing import List,Type
 from pydantic import BaseModel,create_model,Field
 from pydantic_ai import Tool
-from composio_langchain import ComposioToolSet
-from composio.client.enums.action import Action
 from pydantic_ai import ModelRetry
 from aiohttp import ClientSession
 from src.agent.base.base_agent import Agent
@@ -30,10 +30,31 @@ class ToolAgentFactory:
         return cls(tools)
     
     @classmethod
-    async def create_for_composio_integrations(cls,entity_id: int,task:str,app_name:str):
-        composio_toolset = ComposioToolSet()
-        tools = composio_toolset.get_tools(actions=AppConfig.INTEGRATION_ACTIONS.get(app_name), entity_id=entity_id)
-        tools = [cls.get_composio_tool_callable(tool,entity_id) for tool in tools]
+    async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str):
+        tools_needed = set()
+
+        integration = Integration.get_app_integration_tools_by_app_name(entity_id,app_name)
+
+        for tool in integration.external_integration_tool:
+            tools_needed.update(tool.external_action.tools_needed)
+
+        if not integration.oauth_external_id:
+            raise Exception("OAuth external ID is not set for this integration")
+
+        creds = await NangoRestService.get_connection_info(integration.oauth_external_id,App_Mapper[app_name])
+
+        tools = []
+     
+        domain = creds.get("connection_config", {}).get("subdomain", "")
+        api_key = creds.get("credentials", {}).get("apiKey", "") or creds.get("credentials", {}).get("username", "")
+
+                
+        for tool_name in tools_needed:
+            if tool_name in TOOLS_MAPPER:
+                tool_func = TOOLS_MAPPER[tool_name]
+                tool = tool_func(domain, api_key)
+                tools.append(tool)
+        
         return cls(tools)
     
     @classmethod
@@ -147,31 +168,6 @@ class ToolAgentFactory:
                 Field(description=schema.get("description"),**kwargs)
             )
     
-    @classmethod
-    def get_composio_tool_callable(cls,tool,entity_id:str):
-        model:Type[BaseModel] = tool.args_schema
-
-        def func(data:model,reason:str): # type: ignore
-            composio_toolset = ComposioToolSet(entity_id=entity_id)
-            action_enum = getattr(Action, tool.name)
-
-            result = composio_toolset.execute_action(
-                action=action_enum,
-                params=data,
-                entity_id=entity_id
-            )
-
-            return ToolResult(
-                result=str(result)
-            )
-
-        return Tool(
-            func,
-            description=tool.description,
-            name=tool.name,
-            max_retries=3
-        )
-
 def metadata_model_from_tool(tool:CustomIntegrationTool):
     params = []
     
