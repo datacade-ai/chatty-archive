@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from src.modules.tools.tools_config import AppConnection, App_Mapper
+from src.modules.tools.tools_config import AppConnection, App_Mapper, DisconnectApp
 from src.modules.tools.nango.nango_rest_service import NangoRestService
 
 router = APIRouter()
@@ -15,3 +15,13 @@ async def connect_app(request: AppConnection):
 
     return result
 
+
+@router.post("/disconnect-app")
+async def disconnect_app(request: DisconnectApp):
+
+    result = await NangoRestService.remove_connection(
+        connection_id=request.connection_id,
+        provider_config_key=App_Mapper[request.app_name]
+    )
+
+    return result

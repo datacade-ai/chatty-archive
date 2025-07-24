@@ -50,3 +50,25 @@ class NangoRestService:
                 else:
                     response_text = await response.text()
                     raise Exception(f"Request failed with status {response.status}: {response_text}")
+
+    @staticmethod
+    async def remove_connection(connection_id: str, provider_config_key: str) -> dict:
+
+        url = f"{settings.NANGO_API_URL}/connection/{connection_id}"
+
+        headers = {
+            "Authorization": f"Bearer {settings.NANGO_BEARER_TOKEN}"
+        }
+
+        params = {
+            "provider_config_key": provider_config_key
+        }
+
+        async with aiohttp.ClientSession() as session:
+            async with session.delete(url, headers=headers, params=params) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    return data
+                else:
+                    response_text = await response.text()
+                    raise Exception(f"Request failed with status {response.status}: {response_text}")

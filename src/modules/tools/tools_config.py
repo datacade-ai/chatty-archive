@@ -23,3 +23,7 @@ class AppConnection(BaseModel):
     app_name: str
     agent_id: str
     organization_id: str
+
+class DisconnectApp(BaseModel):
+    app_name: str
+    connection_id: str
