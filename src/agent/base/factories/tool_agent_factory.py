@@ -42,18 +42,25 @@ class ToolAgentFactory:
             raise Exception("OAuth external ID is not set for this integration")
 
         creds = await NangoRestService.get_connection_info(integration.oauth_external_id,App_Mapper[app_name])
-
+        auth_type = creds.get("credentials",{}).get("type")
         tools = []
      
-        domain = creds.get("connection_config", {}).get("subdomain", "")
-        api_key = creds.get("credentials", {}).get("apiKey", "") or creds.get("credentials", {}).get("username", "")
 
-                
-        for tool_name in tools_needed:
-            if tool_name in TOOLS_MAPPER:
-                tool_func = TOOLS_MAPPER[tool_name]
-                tool = tool_func(domain, api_key)
-                tools.append(tool)
+        if auth_type == "API_KEY" or auth_type == "BASIC":
+            domain = creds.get("connection_config", {}).get("subdomain", "")
+            api_key = creds.get("credentials", {}).get("apiKey", "") or creds.get("credentials", {}).get("username", "")
+            tool_params = (domain, api_key)
+        elif auth_type == "OAUTH2":
+            access_token = creds.get("credentials", {}).get("access_token", "")
+            tool_params = (access_token,)
+
+
+        if tool_params:
+            for tool_name in tools_needed:
+                if tool_name in TOOLS_MAPPER:
+                    tool_func = TOOLS_MAPPER[tool_name]
+                    tool = tool_func(*tool_params)
+                    tools.append(tool)
         
         return cls(tools)
     
