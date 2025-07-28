@@ -30,7 +30,7 @@ class ToolAgentFactory:
         return cls(tools)
     
     @classmethod
-    async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str):
+    async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str,thread_id:str):
         tools_needed = set()
 
         integration = Integration.get_app_integration_tools_by_app_name(entity_id,app_name)
@@ -42,18 +42,29 @@ class ToolAgentFactory:
             raise Exception("OAuth external ID is not set for this integration")
 
         creds = await NangoRestService.get_connection_info(integration.oauth_external_id,App_Mapper[app_name])
-
+        auth_type = creds.get("credentials",{}).get("type")
+        app = creds.get("provider_config_key","")
         tools = []
      
-        domain = creds.get("connection_config", {}).get("subdomain", "")
-        api_key = creds.get("credentials", {}).get("apiKey", "") or creds.get("credentials", {}).get("username", "")
 
-                
-        for tool_name in tools_needed:
-            if tool_name in TOOLS_MAPPER:
-                tool_func = TOOLS_MAPPER[tool_name]
-                tool = tool_func(domain, api_key)
-                tools.append(tool)
+        if auth_type == "API_KEY" or auth_type == "BASIC":
+            domain = creds.get("connection_config", {}).get("subdomain", "")
+            api_key = creds.get("credentials", {}).get("apiKey", "") or creds.get("credentials", {}).get("username", "")
+            tool_params = (domain, api_key)
+        elif auth_type == "OAUTH2" and app != "zendesk":
+            access_token = creds.get("credentials", {}).get("access_token", "")
+            tool_params = (access_token,)
+        elif auth_type == "OAUTH2" and app == "zendesk":
+            access_token = creds.get("credentials", {}).get("access_token", "")
+            subdomain = creds.get("connection_config", {}).get("subdomain", "")
+            tool_params = (subdomain,access_token,thread_id)
+
+        if tool_params:
+            for tool_name in tools_needed:
+                if tool_name in TOOLS_MAPPER:
+                    tool_func = TOOLS_MAPPER[tool_name]
+                    tool = tool_func(*tool_params)
+                    tools.append(tool)
         
         return cls(tools)
     
