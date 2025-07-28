@@ -6,7 +6,7 @@ from pydantic_ai import Agent
 from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 
-def parse(messages_history: List[ModelMessage]) -> dict:
+def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
     clean_messages = []
     for message in messages_history:
         for part in message.parts:
@@ -16,17 +16,22 @@ def parse(messages_history: List[ModelMessage]) -> dict:
             if isinstance(part.content, str):
                 clean_messages.append({
                     "content":part.content,
-                    "role":parse_kind(part.part_kind)
+                    "role":parse_kind(part.part_kind),
+                    "created_at":message.timestamp
                 })
             elif isinstance(part.content, list):
                 data = {
-                            "role":parse_kind(part.part_kind)
+                        "role":parse_kind(part.part_kind),
+                        "created_at":part.timestamp,
+                        "content":""
                     }
                 for item in part.content:
                     if hasattr(item,"media_type"):
                         data["has_media"] = True
+                        data["content"] = item.data if return_bin_data else "<excluded-binary-data>"
+                        data["media_type"] = item.media_type
                     else:
-                        data["content"] = ""
+                        data["content"] += item
 
                 clean_messages.append(data)
     return clean_messages
@@ -38,17 +43,17 @@ def parse_kind(kind:str):
         return "ai"
 
 async def summarize_and_save_thread(conversation_id:str):
-    messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == conversation_id)
-    conversation = Conversations.find_one_by(id=conversation_id)
-    
-    assert messages_history is not None, "AI has no memory of this conversation"
-    assert conversation is not None, "Conversation not found"
-
-    parsed_messages = parse(
-        ModelMessagesTypeAdapter.validate_python(messages_history.messages)
-    )
-
     try:
+        messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == conversation_id)
+        conversation = Conversations.find_one_by(id=conversation_id)
+        
+        assert messages_history is not None, "AI has no memory of this conversation"
+        assert conversation is not None, "Conversation not found"
+
+        parsed_messages = parse(
+            ModelMessagesTypeAdapter.validate_python(messages_history.messages)
+        )
+
         agent = Agent(
             model="groq:llama-3.3-70b-versatile",
             system_prompt=SUMMARIZE_PROMPT
@@ -56,7 +61,7 @@ async def summarize_and_save_thread(conversation_id:str):
 
         conversation_string = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parsed_messages])
         result = await agent.run(f"Summarize this conversation:\n{conversation_string}")
-    except Exception as e:
+    except Exception as _:
         return {"summary":"summary" }
     
     return {"summary":result.data}

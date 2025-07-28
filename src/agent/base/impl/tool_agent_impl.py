@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from src.models.tool_history import ToolHistory
 from src.agent.base.factories.utils import get_system_prompt
 from src.agent.base.factories.tool_agent_factory import ToolAgentFactory
-from src.common.models.composio_integration import IntegrationType
+from src.common.models.external_integration import IntegrationType
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.usage import Usage
 from pydantic_ai.exceptions import ModelHTTPError
@@ -34,11 +34,12 @@ class AgentResponse(BaseModel):
         return self.response
 
 async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentExecutionResponse:
-    if inputs.app_type == IntegrationType.COMPOSIO.value:
-        tool_agent_builder = await ToolAgentFactory.create_for_composio_integrations(
+    if inputs.app_type == IntegrationType.EXTERNAL.value:
+        tool_agent_builder = await ToolAgentFactory.create_for_external_integrations(
             inputs.entity_id, 
             inputs.task, 
-            inputs.app_name
+            inputs.app_name,
+            inputs.thread_id
         )
     else:
         tool_agent_builder = await ToolAgentFactory.create_for_custom_integrations(
@@ -48,7 +49,6 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
     
     prompt = get_system_prompt(inputs.app_name, "")
 
-    # prompt["model"] = "openai:o4-mini"
     settings = GroqModelSettings(groq_reasoning_format='parsed')
 
     agent = tool_agent_builder.get_agent_with_tools(

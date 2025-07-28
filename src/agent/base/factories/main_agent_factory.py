@@ -13,6 +13,7 @@ from src.rag.boto.bedrock_agent_runtime import BedrockAgentRuntimeManager
 from mypy_boto3_bedrock_agent_runtime.type_defs import KnowledgeBaseRetrievalResultTypeDef
 from typing import List
 from src.agent.utils import get_response_from_chunks
+from jinja2 import Template
 
 class MainAgentFactory:
     def __init__(
@@ -51,8 +52,11 @@ class MainAgentFactory:
         @self.agent.system_prompt(dynamic=True)
         def system_prompt(ctx:RunContext[Any]) -> str:
             deps_dict = ctx.deps.__dict__ if hasattr(ctx.deps, '__dict__') else ctx.deps
-            return system_prompt_template.format(
-                **deps_dict,
+
+            template = Template(system_prompt_template,trim_blocks=True,lstrip_blocks=True)
+            return template.render(
+                available_actions=deps_dict.get("available_actions",[]),
+                metadata=deps_dict.get("metadata",{}),
                 main_prompt=agent.main_prompt if agent.main_prompt else "",
                 current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M"),
             )            
