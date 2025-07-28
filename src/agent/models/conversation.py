@@ -21,6 +21,11 @@ class Message(BaseModel):
         if channel == Channel.WHATSAPP:
             if not metadata.get('phone_number_id'):
                 raise ValueError("Whatsapp channel requires phone_number_id in metadata.")
+                
+        if channel == Channel.INSTAGRAM:
+            if not metadata.get('instagram_account_id'):
+                raise ValueError("Instagram channel requires instagram_account_id in metadata.")
+                
         return values
 
     def is_text(self) -> bool:
@@ -38,7 +43,6 @@ class Message(BaseModel):
         if self.metadata:
             return self.metadata.get('phone_number_id')
         return None
-    
 
 class Conversation(BaseModel):
     latest_user_message: List[Message]

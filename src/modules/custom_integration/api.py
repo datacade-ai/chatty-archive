@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from src.common.models.custom_integration_tool import CustomIntegrationTool
 from src.modules.custom_integration.pydantic_models.custom_app_create import IntegrationCreate
 from src.modules.custom_integration.pydantic_models.custom_tool_create import CustomIntegrationToolCreate
-from src.common.models.composio_integration import Integration, IntegrationType
+from src.common.models.external_integration import Integration, IntegrationType
 
 router = APIRouter()
 

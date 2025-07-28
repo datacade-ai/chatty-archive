@@ -3,12 +3,12 @@ from typing import Optional,List
 import logfire
 from enum import Enum
 from pydantic import BaseModel
-from src.common.models.composio_integration_tool import ComposioIntegrationTool
+from src.common.models.external_integration_tool import ExternalIntegrationTool
 from src.common.models.custom_integration_tool import CustomIntegrationTool
 
 class IntegrationType(Enum):
     CUSTOM = "custom"
-    COMPOSIO = "composio"
+    EXTERNAL = "external"
 
 class IntegrationCreate(BaseModel):
     agent_id: str
@@ -16,7 +16,7 @@ class IntegrationCreate(BaseModel):
     organization_id: str
     user_id: str
     description: str
-    type: IntegrationType = IntegrationType.COMPOSIO
+    type: IntegrationType = IntegrationType.EXTERNAL
     
 
 class Integration(SupabaseModel):
@@ -29,8 +29,9 @@ class Integration(SupabaseModel):
     organization_id: str
     user_id: str
     is_active: bool = True
-    composio_integration_tool: List[ComposioIntegrationTool] = []
+    external_integration_tool: List[ExternalIntegrationTool] = []
     custom_integration_tool: List[CustomIntegrationTool] = []
+    oauth_external_id: Optional[str] = None
 
     @classmethod
     def save_integration(cls, integration_data: IntegrationCreate):
@@ -63,8 +64,18 @@ class Integration(SupabaseModel):
         """Retrieve a store record by entity ID"""
         logfire.info(f"Retrieving store by entity ID: {entity_id}")
         data = cls.find_by(
-            '*,composio_integration_tool(*,composio_action!action_id(*)),custom_integration_tool(*)',
+            '*,external_integration_tool(*,external_action!action_id(*)),custom_integration_tool(*)',
             agent_id=entity_id, 
             is_active=True
             )
         return data
+
+    @classmethod
+    def get_app_integration_tools_by_app_name(cls, agent_id: str, app_name: str):
+        """Retrieve external integration tools by app name"""
+        return cls.find_one_by(
+            '*,external_integration_tool(*,external_action!action_id(*))',
+            agent_id=agent_id,
+            is_active=True,
+            apps=app_name
+        )
