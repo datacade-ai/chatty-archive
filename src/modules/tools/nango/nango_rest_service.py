@@ -1,4 +1,3 @@
-import os
 import aiohttp
 from src.settings import settings
 

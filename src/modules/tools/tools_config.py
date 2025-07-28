@@ -1,6 +1,7 @@
 from src.modules.tools.custom_tools.shopify import ShopifyTools
 from src.modules.tools.custom_tools.freshdesk import FreshdeskTools
 from src.modules.tools.custom_tools.calendly import CalendlyTools
+from src.modules.tools.custom_tools.zendesk import ZendeskTools
 
 from pydantic import BaseModel
 
@@ -15,12 +16,14 @@ TOOLS_MAPPER = {
     "create_ticket": FreshdeskTools.create_ticket,
     "get_event_types": CalendlyTools.get_event_types,
     "get_available_slots": CalendlyTools.get_available_slots,
+    "create_ticket_zendesk": ZendeskTools.create_ticket
 }
 
 App_Mapper = {
     "shopify": "shopify-api-key",
     "freshdesk":"freshdesk",
-    "calendly":"calendly"
+    "calendly":"calendly",
+    "zendesk":"zendesk"
 }
 
 class AppConnection(BaseModel):

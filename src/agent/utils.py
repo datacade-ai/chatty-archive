@@ -6,7 +6,7 @@ from pydantic_ai import Agent
 from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 
-def parse(messages_history: List[ModelMessage]) -> dict:
+def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
     clean_messages = []
     for message in messages_history:
         for part in message.parts:
@@ -16,17 +16,22 @@ def parse(messages_history: List[ModelMessage]) -> dict:
             if isinstance(part.content, str):
                 clean_messages.append({
                     "content":part.content,
-                    "role":parse_kind(part.part_kind)
+                    "role":parse_kind(part.part_kind),
+                    "created_at":message.timestamp
                 })
             elif isinstance(part.content, list):
                 data = {
-                            "role":parse_kind(part.part_kind)
+                        "role":parse_kind(part.part_kind),
+                        "created_at":part.timestamp,
+                        "content":""
                     }
                 for item in part.content:
                     if hasattr(item,"media_type"):
                         data["has_media"] = True
+                        data["content"] = item.data if return_bin_data else "<excluded-binary-data>"
+                        data["media_type"] = item.media_type
                     else:
-                        data["content"] = ""
+                        data["content"] += item
 
                 clean_messages.append(data)
     return clean_messages

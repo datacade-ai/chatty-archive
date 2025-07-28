@@ -38,7 +38,8 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         tool_agent_builder = await ToolAgentFactory.create_for_external_integrations(
             inputs.entity_id, 
             inputs.task, 
-            inputs.app_name
+            inputs.app_name,
+            inputs.thread_id
         )
     else:
         tool_agent_builder = await ToolAgentFactory.create_for_custom_integrations(
