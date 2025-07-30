@@ -1,6 +1,6 @@
 from src.common.model import SupabaseModel
 from enum import Enum
-from typing import Optional
+from typing import Optional,Literal,List,Any
 
 
 class Statuses(str,Enum):
@@ -21,6 +21,15 @@ class Conversations(SupabaseModel):
     summary:Optional[str] = None
     channel:str
     is_closed:bool
+    sentiment:Optional[Literal["positive","negative","neutral"]] = None
+    conversation_tags:List[Any] = []
 
     class Config:
         use_enum_values = True
+
+    @classmethod
+    def get_conversation(cls,id:str):
+        return cls.find_one_by(
+            "*,conversation_tags(*)",
+            id=id
+        )
