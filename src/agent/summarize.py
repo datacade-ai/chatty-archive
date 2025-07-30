@@ -5,7 +5,7 @@ from src.models.message_history import MessagesHistory
 from src.agent.base.prompts import get_kwargs
 from src.settings import settings
 from pydantic import BaseModel,Field
-from typing import Literal
+from typing import Literal,Optional
 from src.common.models.tags import Tags
 from jinja2 import Template
 
@@ -15,9 +15,9 @@ class TagsModel(BaseModel):
     subTags:list[str] = Field(description="A list of subtags for the conversation")
 
 class AgentSummary(BaseModel):
-    summary:str = Field(description="A summary of the conversation")
+    summary:Optional[str] = Field(description="A summary of the conversation",default="")
     tags:list[TagsModel] = Field(description="A list of tags that the convbersation can be categorized into")
-    sentiment:Literal["positive","negative","neutral"] = Field(description="The sentiment of the conversation")
+    sentiment:Optional[Literal["positive","negative","neutral"]] = Field(description="The sentiment of the conversation",default=None)
 
 class AgentResponse(BaseModel):
     summary:str = Field(description="A summary of the conversation")
@@ -26,10 +26,17 @@ class AgentResponse(BaseModel):
 
 async def summarize_conversation(conversation_id:str) -> AgentSummary:
     messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == conversation_id)
-    conversation = Conversations.find_one_by(id=conversation_id)
+    conversation = Conversations.get_conversation(conversation_id)
+    print(conversation)
     tags = Tags.find_by(agent_id=conversation.agent_id)
 
-    assert messages_history is not None, "AI has no memory of this conversation"
+    if messages_history is None:
+        return AgentSummary(
+            summary=conversation.summary,
+            tags=[TagsModel(tagName=x.get("tag_name"),subTags=x.get("subtags")) for x in conversation.conversation_tags],
+            sentiment=conversation.sentiment
+        )
+    
     assert conversation is not None, "Conversation not found"
 
     kwargs = get_kwargs("summarize",label=settings.ENVIRONMENT)
