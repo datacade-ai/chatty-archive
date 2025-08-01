@@ -108,6 +108,9 @@ class ToolAgentFactory:
                 for x,y in data.items():
                     if isinstance(y,bool):
                         data[x] = str(y).lower()
+
+                logfire.info(f"params data: {data}")
+
                 data = {
                     "params": data
                 }
