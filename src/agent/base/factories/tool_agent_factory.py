@@ -118,6 +118,9 @@ class ToolAgentFactory:
                 data = {
                     "json": data
                 }
+
+                logfire.info(f"request type: {request_type}")
+                
             async with ClientSession() as session:
                 async with session.request(request_type, url, headers=headers, **data) as response:
                     response_text = await response.text()
