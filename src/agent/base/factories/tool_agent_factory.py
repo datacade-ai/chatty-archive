@@ -111,16 +111,17 @@ class ToolAgentFactory:
 
                 logfire.info(f"params data: {data}")
 
-                data = {
-                    "params": data
-                }
+                # data = {
+                #     "params": data
+                # }
+                data = {} # zain testing
             else:
                 data = {
                     "json": data
                 }
 
                 logfire.info(f"request type: {request_type}")
-                
+
             async with ClientSession() as session:
                 async with session.request(request_type, url, headers=headers, **data) as response:
                     response_text = await response.text()
