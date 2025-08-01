@@ -8,6 +8,7 @@ from pydantic_ai import Tool
 from pydantic_ai import ModelRetry
 from aiohttp import ClientSession
 from src.agent.base.base_agent import Agent
+import logfire
 
 class ToolResult(BaseModel):
     result:str
@@ -93,7 +94,9 @@ class ToolAgentFactory:
             
             try:
                 url = tool.api.format(**merged_data)
+                logfire.info(f"calling url: {url}")
                 headers = tool.headers
+                logfire.info(f"headers: {headers}")
                 for key,value in headers.items():
                     headers[key] = value.format(**merged_data)
             except KeyError as e:
