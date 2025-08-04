@@ -86,41 +86,35 @@ class ToolAgentFactory:
             )
             metadata = metadata.model_dump()
 
-            merged_data = {**data, **metadata}
-            
             if data.get("items"):
                 data = data.get("items")
             request_type = tool.request_type
             
             try:
-                url = tool.api.format(**merged_data)
+                url = tool.api.format(**metadata)
                 logfire.info(f"calling url: {url}")
                 headers = tool.headers
                 logfire.info(f"headers: {headers}")
                 for key,value in headers.items():
-                    headers[key] = value.format(**merged_data)
+                    headers[key] = value.format(**metadata)
             except KeyError as e:
                 raise ModelRetry(
                     f"{e} is missing please ask the user for it and try again"
                 )
 
             if request_type.lower() in ['get','delete']:
+                # booleans were not json serializable so we need to convert them to strings
                 for x,y in data.items():
                     if isinstance(y,bool):
                         data[x] = str(y).lower()
 
-                logfire.info(f"params data: {data}")
-
-                # data = {
-                #     "params": data
-                # }
-                data = {} # zain testing
+                data = {
+                    "params": data
+                }
             else:
                 data = {
                     "json": data
                 }
-
-                logfire.info(f"request type: {request_type}")
 
             async with ClientSession() as session:
                 async with session.request(request_type, url, headers=headers, **data) as response:
@@ -188,6 +182,8 @@ class ToolAgentFactory:
                 bool,
                 Field(description=schema.get("description"),**kwargs)
             )
+        elif schema_type is None:
+            return create_model("Empty",**{})
     
 def metadata_model_from_tool(tool:CustomIntegrationTool):
     params = []
