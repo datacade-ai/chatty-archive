@@ -7,7 +7,7 @@ class UserInvite(SupabaseModel):
     
     email: str
     organization_id: str
-    role: str = 'member'
+    role: str = 'owner'
 
     @classmethod
     def verify_owner(cls, user_id: str, organization_id: str) -> bool:
@@ -76,7 +76,7 @@ class UserInvite(SupabaseModel):
                     "redirect_to": f"{settings.NEXT_PUBLIC_URL}/invite-sign-up",
                     "data": {
                         "organization_id": organization_id,
-                        "role": "member"
+                        "role": "owner"
                     }
                 }
             )
