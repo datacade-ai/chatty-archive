@@ -85,14 +85,14 @@ class ToolAgentFactory:
         logfire.info(f"Metadata model: {metadata_model.model_json_schema()}")
         logfire.info("========Tool created successfully=============")
         async def func(data:model,metadata:metadata_model): # type: ignore
-            logfire.info("========Calling the tool=============")
+            print("========Calling the tool=============")
             data = data.model_dump(
                 by_alias=True
             )
             metadata = metadata.model_dump()
             
-            logfire.info(f"Data: {data}")
-            logfire.info(f"Metadata: {metadata}")
+            print(f"Data: {data}")
+            print(f"Metadata: {metadata}")
 
             if data.get("items"):
                 data = data.get("items")
@@ -100,9 +100,9 @@ class ToolAgentFactory:
             
             try:
                 url = tool.api.format(**metadata)
-                logfire.info(f"calling url: {url}")
+                print(f"calling url: {url}")
                 headers = tool.headers
-                logfire.info(f"headers: {headers}")
+                print(f"headers: {headers}")
                 for key,value in headers.items():
                     headers[key] = value.format(**metadata)
             except KeyError as e:
