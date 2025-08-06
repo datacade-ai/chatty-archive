@@ -81,10 +81,13 @@ class ToolAgentFactory:
         metadata_model = metadata_model_from_tool(tool,metadata)
 
         if metadata_model is None:
-            metadata_model = create_model("Metadata",**{})
+            default_metadata = metadata
+            metadata_model = dict
+        else:
+            default_metadata = None
         logfire.info(f"Metadata model: {metadata_model.model_json_schema()}")
         logfire.info("========Tool created successfully=============")
-        async def func(data:model,metadata:metadata_model): # type: ignore
+        async def func(data:model,metadata:metadata_model=default_metadata): # type: ignore
             print("========Calling the tool=============")
             data = data.model_dump(
                 by_alias=True
