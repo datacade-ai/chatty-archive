@@ -82,7 +82,7 @@ class ToolAgentFactory:
 
         if metadata_model is None:
             default_metadata = metadata
-            metadata_model = dict
+            metadata_model = create_model("Metadata",**{})
         else:
             default_metadata = None
         logfire.info(f"Metadata model: {metadata_model.model_json_schema()}")
