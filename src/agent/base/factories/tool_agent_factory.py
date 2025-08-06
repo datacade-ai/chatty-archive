@@ -105,9 +105,9 @@ class ToolAgentFactory:
                 url = tool.api.format(**metadata)
                 print(f"calling url: {url}")
                 headers = tool.headers
-                print(f"headers: {headers}")
                 for key,value in headers.items():
                     headers[key] = value.format(**metadata)
+                print(f"headers: {headers}")
             except KeyError as e:
                 raise ModelRetry(
                     f"{e} is missing please ask the user for it and try again"
