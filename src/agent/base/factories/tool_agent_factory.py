@@ -71,6 +71,9 @@ class ToolAgentFactory:
     
     @classmethod
     def get_tool_callable(cls,tool:CustomIntegrationTool,metadata:dict={}):
+        logfire.info("========Tool creation started=============")
+        logfire.info(f"Tool: {tool.model_dump_json(indent=4)}")
+        logfire.info(f"Metadata: {metadata}")
         model:Type[BaseModel] = cls.create_custom_tool_input_model(
             tool.parameters,
             tool.name
@@ -79,12 +82,17 @@ class ToolAgentFactory:
 
         if metadata_model is None:
             metadata_model = create_model("Metadata",**{})
-
+        logfire.info(f"Metadata model: {metadata_model.model_json_schema()}")
+        logfire.info("========Tool created successfully=============")
         async def func(data:model,metadata:metadata_model): # type: ignore
+            logfire.info("========Calling the tool=============")
             data = data.model_dump(
                 by_alias=True
             )
             metadata = metadata.model_dump()
+            
+            logfire.info(f"Data: {data}")
+            logfire.info(f"Metadata: {metadata}")
 
             if data.get("items"):
                 data = data.get("items")
@@ -201,6 +209,7 @@ def metadata_model_from_tool(tool:CustomIntegrationTool,metadata:dict={}):
             params.append(e.args[0])
 
     if len(params) > 0:
+        logfire.info(f"Params: {params}")
         return create_model(
             "Metadata",
             **{param: (str, Field(description=f"{param} for the user. You must provide this")) for param in params}
