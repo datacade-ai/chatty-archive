@@ -92,7 +92,7 @@ class ToolAgentFactory:
             data = data.model_dump(
                 by_alias=True
             )
-            metadata = metadata.model_dump()
+            metadata = metadata.model_dump() if isinstance(metadata,BaseModel) else metadata
             
             print(f"Data: {data}")
             print(f"Metadata: {metadata}")
