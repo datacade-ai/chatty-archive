@@ -75,7 +75,7 @@ class ToolAgentFactory:
             tool.parameters,
             tool.name
             )
-        metadata_model = metadata_model_from_tool(tool)
+        metadata_model = metadata_model_from_tool(tool,metadata)
 
         if metadata_model is None:
             metadata_model = create_model("Metadata",**{})
@@ -185,18 +185,18 @@ class ToolAgentFactory:
         elif schema_type is None:
             return create_model("Empty",**{})
     
-def metadata_model_from_tool(tool:CustomIntegrationTool):
+def metadata_model_from_tool(tool:CustomIntegrationTool,metadata:dict={}):
     params = []
     
     try:
-        tool.api.format(**{})
+        tool.api.format(**metadata)
     except KeyError as e:
         params.append(e.args[0])
     
     headers = tool.headers
     for _,value in headers.items():
         try:
-            value.format(**{})
+            value.format(**metadata)
         except KeyError as e:
             params.append(e.args[0])
 
