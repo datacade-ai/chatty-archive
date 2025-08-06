@@ -86,7 +86,7 @@ class ToolAgentFactory:
                 by_alias=True
             )
             metadata = metadata.model_dump()
-
+            print(f"metadata: {metadata}")
             if data.get("items"):
                 data = data.get("items")
             request_type = tool.request_type
@@ -95,9 +95,9 @@ class ToolAgentFactory:
                 url = tool.api.format(**metadata)
                 logfire.info(f"calling url: {url}")
                 headers = tool.headers
-                logfire.info(f"headers: {headers}")
                 for key,value in headers.items():
                     headers[key] = value.format(**metadata)
+                logfire.info(f"headers: {headers}")
             except KeyError as e:
                 raise ModelRetry(
                     f"{e} is missing please ask the user for it and try again"
