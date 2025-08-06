@@ -47,7 +47,7 @@ def format_tool_parameters(tools: list):
 
     return formatted_tools, tool_metadata
 
-def get_system_prompt(app_name: str, app_user_guidelines: str):
+def get_system_prompt(app_name: str, app_user_guidelines: str,metadata:dict={}):
     model_kwargs = get_kwargs("Tool Agent", label=settings.ENVIRONMENT)
     system_prompt = model_kwargs.get("system_prompt")
 
@@ -57,7 +57,8 @@ def get_system_prompt(app_name: str, app_user_guidelines: str):
 
     formatted_prompt = system_prompt.format(
         date_time=datetime.now().strftime("%Y-%m-%d %H:%M"),
-        guidelines=guidelines        
+        guidelines=guidelines,
+        metadata=metadata
     )
 
     return {

@@ -14,8 +14,9 @@ class ToolResult(BaseModel):
     result:str
 
 class ToolAgentFactory:
-    def __init__(self,tools:List[CustomIntegrationTool]):
+    def __init__(self,tools:List[CustomIntegrationTool],metadata:dict={}):
         self.tools = tools
+        self.metadata = metadata
     
     def get_agent_with_tools(self,*args,**kwargs):
         return Agent(
@@ -28,7 +29,7 @@ class ToolAgentFactory:
     async def create_for_custom_integrations(cls,app_id: int,metadata:dict={}):
         tools = CustomIntegrationTool.get_active_tools_by_custom_integration_id(app_id)
         tools = [cls.get_tool_callable(tool,metadata) for tool in tools]
-        return cls(tools)
+        return cls(tools,metadata)
     
     @classmethod
     async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str,thread_id:str):
@@ -71,31 +72,20 @@ class ToolAgentFactory:
     
     @classmethod
     def get_tool_callable(cls,tool:CustomIntegrationTool,metadata:dict={}):
-        logfire.info("========Tool creation started=============")
-        logfire.info(f"Tool: {tool.model_dump_json(indent=4)}")
-        logfire.info(f"Metadata: {metadata}")
         model:Type[BaseModel] = cls.create_custom_tool_input_model(
             tool.parameters,
             tool.name
             )
-        metadata_model = metadata_model_from_tool(tool,metadata)
+        metadata_model = metadata_model_from_tool(tool)
 
         if metadata_model is None:
-            default_metadata = metadata
             metadata_model = create_model("Metadata",**{})
-        else:
-            default_metadata = None
-        logfire.info(f"Metadata model: {metadata_model.model_json_schema()}")
-        logfire.info("========Tool created successfully=============")
-        async def func(data:model,metadata:metadata_model=default_metadata): # type: ignore
-            print("========Calling the tool=============")
+
+        async def func(data:model,metadata:metadata_model): # type: ignore
             data = data.model_dump(
                 by_alias=True
             )
-            metadata = metadata.model_dump() if isinstance(metadata,BaseModel) else metadata
-            
-            print(f"Data: {data}")
-            print(f"Metadata: {metadata}")
+            metadata = metadata.model_dump()
 
             if data.get("items"):
                 data = data.get("items")
@@ -103,11 +93,11 @@ class ToolAgentFactory:
             
             try:
                 url = tool.api.format(**metadata)
-                print(f"calling url: {url}")
+                logfire.info(f"calling url: {url}")
                 headers = tool.headers
+                logfire.info(f"headers: {headers}")
                 for key,value in headers.items():
                     headers[key] = value.format(**metadata)
-                print(f"headers: {headers}")
             except KeyError as e:
                 raise ModelRetry(
                     f"{e} is missing please ask the user for it and try again"
@@ -196,23 +186,22 @@ class ToolAgentFactory:
         elif schema_type is None:
             return create_model("Empty",**{})
     
-def metadata_model_from_tool(tool:CustomIntegrationTool,metadata:dict={}):
+def metadata_model_from_tool(tool:CustomIntegrationTool):
     params = []
     
     try:
-        tool.api.format(**metadata)
+        tool.api.format(**{})
     except KeyError as e:
         params.append(e.args[0])
     
     headers = tool.headers
     for _,value in headers.items():
         try:
-            value.format(**metadata)
+            value.format(**{})
         except KeyError as e:
             params.append(e.args[0])
 
     if len(params) > 0:
-        logfire.info(f"Params: {params}")
         return create_model(
             "Metadata",
             **{param: (str, Field(description=f"{param} for the user. You must provide this")) for param in params}
