@@ -8,13 +8,15 @@ from pydantic_ai import Tool
 from pydantic_ai import ModelRetry
 from aiohttp import ClientSession
 from src.agent.base.base_agent import Agent
+import logfire
 
 class ToolResult(BaseModel):
     result:str
 
 class ToolAgentFactory:
-    def __init__(self,tools:List[CustomIntegrationTool]):
+    def __init__(self,tools:List[CustomIntegrationTool],metadata:dict={}):
         self.tools = tools
+        self.metadata = metadata
     
     def get_agent_with_tools(self,*args,**kwargs):
         return Agent(
@@ -27,7 +29,7 @@ class ToolAgentFactory:
     async def create_for_custom_integrations(cls,app_id: int,metadata:dict={}):
         tools = CustomIntegrationTool.get_active_tools_by_custom_integration_id(app_id)
         tools = [cls.get_tool_callable(tool,metadata) for tool in tools]
-        return cls(tools)
+        return cls(tools,metadata)
     
     @classmethod
     async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str,thread_id:str):
@@ -84,27 +86,29 @@ class ToolAgentFactory:
                 by_alias=True
             )
             metadata = metadata.model_dump()
-
-            merged_data = {**data, **metadata}
-            
+            print(f"metadata: {metadata}")
             if data.get("items"):
                 data = data.get("items")
             request_type = tool.request_type
             
             try:
-                url = tool.api.format(**merged_data)
+                url = tool.api.format(**metadata)
+                logfire.info(f"calling url: {url}")
                 headers = tool.headers
                 for key,value in headers.items():
-                    headers[key] = value.format(**merged_data)
+                    headers[key] = value.format(**metadata)
+                logfire.info(f"headers: {headers}")
             except KeyError as e:
                 raise ModelRetry(
                     f"{e} is missing please ask the user for it and try again"
                 )
 
             if request_type.lower() in ['get','delete']:
+                # booleans were not json serializable so we need to convert them to strings
                 for x,y in data.items():
                     if isinstance(y,bool):
                         data[x] = str(y).lower()
+
                 data = {
                     "params": data
                 }
@@ -112,6 +116,7 @@ class ToolAgentFactory:
                 data = {
                     "json": data
                 }
+
             async with ClientSession() as session:
                 async with session.request(request_type, url, headers=headers, **data) as response:
                     response_text = await response.text()
@@ -178,6 +183,8 @@ class ToolAgentFactory:
                 bool,
                 Field(description=schema.get("description"),**kwargs)
             )
+        elif schema_type is None:
+            return create_model("Empty",**{})
     
 def metadata_model_from_tool(tool:CustomIntegrationTool):
     params = []

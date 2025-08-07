@@ -9,7 +9,6 @@ from src.agent.utils import parse
 
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
-    
     factory = MainAgentFactory.create_from_agent_id(
         agent_id=input.agent_id,
         thread_id=input.thread_id,

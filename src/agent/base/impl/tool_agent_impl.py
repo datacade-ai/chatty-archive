@@ -11,6 +11,8 @@ from pydantic_ai.exceptions import ModelHTTPError
 import logfire
 from pydantic_ai.models.groq import GroqModelSettings
 from pydantic_ai.agent import AgentRunResult
+from pydantic_ai import RunContext
+from typing import Any
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -47,8 +49,8 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
             inputs.metadata
         )
     
-    prompt = get_system_prompt(inputs.app_name, "")
-
+    prompt = get_system_prompt(inputs.app_name, "",inputs.metadata)
+    system = prompt.pop("system_prompt")
     settings = GroqModelSettings(groq_reasoning_format='parsed')
 
     agent = tool_agent_builder.get_agent_with_tools(
@@ -59,6 +61,10 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         model_settings=settings,
         result_type=AgentResponse
     )
+
+    @agent.system_prompt(dynamic=True)
+    def system_prompt(ctx:RunContext[Any]) -> str:
+        return system
 
     agent_response:AgentRunResult[AgentResponse] = None
 
