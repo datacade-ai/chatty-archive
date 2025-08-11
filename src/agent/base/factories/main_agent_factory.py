@@ -14,6 +14,8 @@ from mypy_boto3_bedrock_agent_runtime.type_defs import KnowledgeBaseRetrievalRes
 from typing import List
 from src.agent.utils import get_response_from_chunks
 from jinja2 import Template
+from pydantic_ai.models.gemini import GeminiModel
+from pydantic_ai.providers.google_vertex import GoogleVertexProvider
 
 class MainAgentFactory:
     def __init__(
@@ -39,6 +41,14 @@ class MainAgentFactory:
         model = prompt_kwargs.get("model")
 
         tools.append(self.get_resolve_conversation_tool(thread_id))
+        
+        if model.startswith("google"):
+            provider = GoogleVertexProvider()
+            model = GeminiModel(
+                model_name=model.split(":")[1],
+                provider=provider
+            )
+
         self.agent = Agent(
             model=model,
             thread_id=thread_id,
