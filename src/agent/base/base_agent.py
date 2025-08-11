@@ -9,6 +9,8 @@ from src.agent.base.prompts import SUMMARIZE_PROMPT
 from beanie.operators import Set
 from src.settings import settings
 from beanie import Document
+from pydantic_ai.messages import ModelRequest
+from pydantic_ai import BinaryContent
 
 class Agent(PydanticAgent):
     def __init__(self, *args, **kwargs):
@@ -23,7 +25,17 @@ class Agent(PydanticAgent):
     async def run(self, *args, **kwargs):
         if self.thread_id:
           kwargs["message_history"] = kwargs.get("message_history") or await self.fetch_message_history()
-
+        
+        print("===========Message history===========",len(kwargs.get("message_history",[])))
+        for message in kwargs.get("message_history",[]):
+            if isinstance(message,ModelRequest):
+                for x in message.parts:
+                    print("=========Part=========",type(x))
+                    print("=========Content=========",type(x.content))
+                    if isinstance(x.content,list):
+                        for y in x.content:
+                            if isinstance(y,BinaryContent):
+                                print("=========Binary content=========",len(y.data))
         response = await super().run(*args, **kwargs)
 
         if self.thread_id:

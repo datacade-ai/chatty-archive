@@ -104,7 +104,6 @@ class ToolAgentFactory:
                 )
 
             if request_type.lower() in ['get','delete']:
-                # booleans were not json serializable so we need to convert them to strings
                 for x,y in data.items():
                     if isinstance(y,bool):
                         data[x] = str(y).lower()
