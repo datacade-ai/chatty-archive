@@ -67,11 +67,11 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         return system
 
     agent_response:AgentRunResult[AgentResponse] = None
-
+    metadata_str = f"\nHere is some data you might need to execute this task: {inputs.metadata}" if len(list(inputs.metadata.keys())) > 0 else ""
     for x in range(3):
         try:
             agent_response = await agent.run(
-                inputs.task
+                inputs.task + metadata_str
             )
             break
         except ModelHTTPError as e:
