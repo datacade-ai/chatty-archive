@@ -5,6 +5,8 @@ from src.common.models.conversations import Conversations
 from pydantic_ai import Agent
 from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT
 from pydantic_ai.messages import ModelMessagesTypeAdapter
+from pydantic_ai.providers.google_vertex import GoogleVertexProvider
+from pydantic_ai.models.gemini import GeminiModel
 
 def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
     clean_messages = []
@@ -68,8 +70,13 @@ async def summarize_and_save_thread(conversation_id:str):
 
 
 async def get_response_from_chunks(contexts: List[str],user_query:str) -> str:
+    provider = GoogleVertexProvider()
+    model = GeminiModel(
+        model_name="gemini-2.5-flash",
+        provider=provider
+    )
     agent = Agent(
-        model="google-gla:gemini-2.REDACTED",
+        model=model,
         system_prompt=RAG_RESPONSE_PROMPT
     )
 
