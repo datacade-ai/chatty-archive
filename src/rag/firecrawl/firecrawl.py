@@ -14,7 +14,7 @@ def sanitize_url_to_filename(url: str) -> str:
     return filename
 
 def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id: str):
-    app.async_batch_scrape_urls(
+    response = app.async_batch_scrape_urls(
         urls=urls,
         formats=["rawHtml"],
         only_main_content=True,
@@ -28,6 +28,8 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
             "events": ["started", "page", "completed"]
         }
     )
+
+    print("firecrawl response...",response)
 
     for url in urls:
         filename = sanitize_url_to_filename(url)

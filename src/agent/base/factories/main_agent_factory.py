@@ -16,6 +16,15 @@ from src.agent.utils import get_response_from_chunks
 from jinja2 import Template
 from pydantic_ai.models.gemini import GeminiModel
 from pydantic_ai.providers.google_vertex import GoogleVertexProvider
+from pydantic_ai.models.fallback import FallbackModel
+from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior, UserError
+from pydantic_core import ValidationError as CoreValidationError
+
+def get_fallback_model():
+    model = GeminiModel(
+        model_name="gemini-2.5-pro",
+    )
+    return model
 
 class MainAgentFactory:
     def __init__(
@@ -48,9 +57,14 @@ class MainAgentFactory:
                 model_name=model.split(":")[1],
                 provider=provider
             )
+        
+        fallback_model = FallbackModel(
+            model,get_fallback_model(),
+            fallback_on=(ModelHTTPError,UnexpectedModelBehavior,UserError,CoreValidationError)
+        )
 
         self.agent = Agent(
-            model=model,
+            model=fallback_model,
             thread_id=thread_id,
             deps_type=deps_type,
             tools=tools,

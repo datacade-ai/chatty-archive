@@ -115,7 +115,7 @@ class ToolAgentFactory:
                 data = {
                     "json": data
                 }
-
+            print("=========Data=========",data)
             async with ClientSession() as session:
                 async with session.request(request_type, url, headers=headers, **data) as response:
                     response_text = await response.text()
@@ -150,7 +150,9 @@ class ToolAgentFactory:
                     }
                     key = key[1:]
 
-                fields[key] = cls.create_custom_tool_input_model(value,**extra_values)
+                inner_model = cls.create_custom_tool_input_model(value,**extra_values)
+                fields[key] = inner_model if isinstance(inner_model, tuple) else (inner_model, Field(description=value.get("description")))
+            
             doc = schema.get("description","")
             return create_model(name,**fields, __doc__= doc )
 
@@ -162,13 +164,13 @@ class ToolAgentFactory:
             elif items.get("type") == "string":
                 model = str
             elif items.get("type") == "number":
-                model = int
+                model = float
             
             return (List[model],Field(default_factory=list))
 
         elif schema_type == 'number':
             return (
-                int,
+                float,
                 Field(description=schema.get("description"))
             )
         elif schema_type == 'string':
