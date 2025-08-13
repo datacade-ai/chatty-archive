@@ -21,10 +21,8 @@ from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior, User
 from pydantic_core import ValidationError as CoreValidationError
 
 def get_fallback_model():
-    provider = GoogleVertexProvider()
     model = GeminiModel(
         model_name="gemini-2.5-pro",
-        provider=provider
     )
     return model
 
