@@ -7,6 +7,7 @@ from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai.providers.google_vertex import GoogleVertexProvider
 from pydantic_ai.models.gemini import GeminiModel
+from pydantic_ai.messages import ModelRequest
 
 def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
     clean_messages = []
@@ -19,7 +20,7 @@ def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
                 clean_messages.append({
                     "content":part.content,
                     "role":parse_kind(part.part_kind),
-                    "created_at":message.timestamp
+                    "created_at":message.timestamp if isinstance(message,ModelRequest) else ""
                 })
             elif isinstance(part.content, list):
                 data = {
