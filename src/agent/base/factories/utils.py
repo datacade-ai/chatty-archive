@@ -1,6 +1,8 @@
 from datetime import datetime
+from common.models.external_integration import Integration
 from src.agent.base.prompts import TASK_PROMPTS, get_kwargs
 from src.settings import settings
+from common.models.external_integration import IntegrationType
 
 def format_tool_parameters(tools: list):
     formatted_tools = []
@@ -47,13 +49,16 @@ def format_tool_parameters(tools: list):
 
     return formatted_tools, tool_metadata
 
-def get_system_prompt(app_name: str, app_user_guidelines: str,metadata:dict={}):
+def get_system_prompt(app_name: str, app_id: str,app_type:str,metadata:dict={}):
     model_kwargs = get_kwargs("Tool Agent", label=settings.ENVIRONMENT)
     system_prompt = model_kwargs.get("system_prompt")
 
-    guidelines = TAREDACTED(app_name, "")    
-    if app_user_guidelines:
-        guidelines += f"\n{app_user_guidelines}"
+    if app_type == IntegrationType.EXTERNAL.value:
+        guidelines = TAREDACTED(app_name, "")  
+    else:
+        integration = Integration.get_app_integration_by_id(app_id)
+        guidelines = integration.description
+
 
     formatted_prompt = system_prompt.format(
         date_time=datetime.now().strftime("%Y-%m-%d %H:%M"),
