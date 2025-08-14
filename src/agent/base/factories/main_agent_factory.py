@@ -3,7 +3,7 @@ from src.common.models.agents import Agent as AgentModel
 from typing import Optional,Any
 from pydantic_ai import RunContext, Tool
 from datetime import datetime
-from src.agent.base.prompts import get_kwargs
+from src.agent.base.prompts import get_kwargs, tool_doc_string
 from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
@@ -187,7 +187,7 @@ class MainAgentFactory:
         
         return Tool(
             name="tool_calling_assistant",
-            description="""Talk to the tool agent to execute tasks and gather requirements so you can ask the user in order to perform the tasks.""",
+            description=tool_doc_string,
             function=tool_func
         )
     
