@@ -1,5 +1,5 @@
 from datetime import datetime
-from common.models.external_integration import Integration
+from src.common.models.external_integration import Integration
 from src.agent.base.prompts import TASK_PROMPTS, get_kwargs
 from src.settings import settings
 from src.common.models.external_integration import IntegrationType
