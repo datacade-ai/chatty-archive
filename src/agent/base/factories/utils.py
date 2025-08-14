@@ -2,7 +2,7 @@ from datetime import datetime
 from common.models.external_integration import Integration
 from src.agent.base.prompts import TASK_PROMPTS, get_kwargs
 from src.settings import settings
-from common.models.external_integration import IntegrationType
+from src.common.models.external_integration import IntegrationType
 
 def format_tool_parameters(tools: list):
     formatted_tools = []
