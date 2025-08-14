@@ -49,7 +49,8 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
             inputs.metadata
         )
     
-    prompt = get_system_prompt(inputs.app_name, "",inputs.metadata)
+
+    prompt = get_system_prompt(inputs.app_name,inputs.app_id,inputs.app_type,inputs.metadata)
     system = prompt.pop("system_prompt")
     settings = GroqModelSettings(groq_reasoning_format='parsed')
 

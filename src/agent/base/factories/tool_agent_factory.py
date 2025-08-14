@@ -126,9 +126,10 @@ class ToolAgentFactory:
 
         return Tool(
             func,
-            description=tool.description,
+            description=tool.docstring,
             name=tool.name,
-            max_retries=3
+            max_retries=3,
+            docstring_format="google"
         )
     
     @classmethod

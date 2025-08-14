@@ -34,7 +34,7 @@ def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
                         data["content"] = item.data if return_bin_data else "<excluded-binary-data>"
                         data["media_type"] = item.media_type
                     else:
-                        data["content"] += item
+                        data["content"] += item if isinstance(item, str) else str(item)
 
                 clean_messages.append(data)
     return clean_messages
