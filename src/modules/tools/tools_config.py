@@ -6,14 +6,14 @@ from src.modules.tools.custom_tools.zendesk import ZendeskTools
 from pydantic import BaseModel
 
 TOOLS_MAPPER = {
-    "find_products_by_title": ShopifyTools.get_find_products_by_title,
-    "find_products_by_id": ShopifyTools.get_find_products_by_id,
-    "find_order_by_id": ShopifyTools.get_find_order_by_id,
-    "create_shopify_customer": ShopifyTools.get_create_shopify_customer,
-    "find_customer_by_identifier": ShopifyTools.get_find_customer_by_identifier,
-    "create_shopify_order": ShopifyTools.get_create_shopify_order,
+    "find_products_by_title": ShopifyTools.find_products_by_title,
+    "find_products_by_id": ShopifyTools.find_products_by_id,
+    "find_order_by_id": ShopifyTools.find_order_by_id,
+    "create_shopify_customer": ShopifyTools.create_shopify_customer,
+    "find_customer_by_identifier": ShopifyTools.find_customer_by_identifier,
+    "create_shopify_order": ShopifyTools.create_shopify_order,
     "create_shopify_draft_order": ShopifyTools.create_shopify_draft_order,
-    "find_order_by_customer": ShopifyTools.get_find_order_by_customer,
+    "find_order_by_customer": ShopifyTools.find_order_by_customer,
     "create_ticket": FreshdeskTools.create_ticket,
     "get_event_types": CalendlyTools.get_event_types,
     "get_available_slots": CalendlyTools.get_available_slots,

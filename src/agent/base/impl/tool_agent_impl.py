@@ -9,10 +9,12 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.usage import Usage
 from pydantic_ai.exceptions import ModelHTTPError
 import logfire
-from pydantic_ai.models.groq import GroqModelSettings
 from pydantic_ai.agent import AgentRunResult
 from pydantic_ai import RunContext
 from typing import Any
+from pydantic_ai.models.openai import OpenAIModel
+from pydantic_ai.providers.openai import OpenAIProvider
+from src.settings import settings
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -49,16 +51,21 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
             inputs.metadata
         )
     
-    prompt = get_system_prompt(inputs.app_name, "",inputs.metadata)
+
+    prompt = get_system_prompt(inputs.app_name,inputs.app_id,inputs.app_type,inputs.metadata)
     system = prompt.pop("system_prompt")
-    settings = GroqModelSettings(groq_reasoning_format='parsed')
+
+    model = OpenAIModel(
+        'REDACTED',
+        provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
+    )
+    prompt["model"] = model
 
     agent = tool_agent_builder.get_agent_with_tools(
         **prompt,
         summarize=False,
         history_model=ToolHistory,
         thread_id=inputs.thread_id,
-        model_settings=settings,
         result_type=AgentResponse
     )
 

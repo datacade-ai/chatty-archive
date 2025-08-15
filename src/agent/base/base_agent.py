@@ -73,8 +73,8 @@ class Agent(PydanticAgent):
             conversation = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parse(messages)])
             result = await agent.run(f"Summarize this conversation:\n{conversation}")
             return {
-                "past_conversation_summary": result.data,
-                "messages": messages[:1] + messages[-3:]
+                "past_conversation_summary": result.output,
+                "messages": messages[:1] + messages[-30:]
             }
         else:
             return {
