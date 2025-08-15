@@ -68,7 +68,8 @@ class MainAgentFactory:
             thread_id=thread_id,
             deps_type=deps_type,
             tools=tools,
-            **base_agent_kwargs
+            **base_agent_kwargs,
+            end_strategy="exhaustive"
         )
         self.agent_model = agent
 
