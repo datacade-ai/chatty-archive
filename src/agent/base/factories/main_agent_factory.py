@@ -20,6 +20,7 @@ from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior, UserError
 from pydantic_core import ValidationError as CoreValidationError
 from pydantic_ai.exceptions import ModelRetry
+import re
 
 def get_fallback_model():
     model = GeminiModel(
@@ -171,11 +172,18 @@ class MainAgentFactory:
     @staticmethod
     def get_tool_calling_assistant(thread_id:str,agent_id:str) -> Tool:
         async def tool_func(ctx:RunContext[Any],prompt:str,app:str,app_type:str,app_id:int,metadata:dict={}) -> str:
+                phone_number_match = re.search(r"[0-9]{10,11}", prompt)
+                phone_number_in_prompt = phone_number_match.group(0) if phone_number_match else None
+
                 if "phone_number" in metadata and "phone_number" in ctx.deps.metadata and ctx.deps.metadata["phone_number"][-9:] != metadata["phone_number"][-9:]:
                     raise ModelRetry(
                         f"You are only allowed to use the phone number {ctx.deps.metadata['phone_number']} to call the tool agent."
                     )
-                    
+                if phone_number_in_prompt and "phone_number" in ctx.deps.metadata and ctx.deps.metadata["phone_number"][-9:] != phone_number_in_prompt[-9:]:
+                    raise ModelRetry(
+                        f"You are only allowed to use the phone number {ctx.deps.metadata['phone_number']} to call the tool agent."
+                    )
+
                 deps = ToolAgentRequest(
                     entity_id=agent_id,
                     task=prompt,
