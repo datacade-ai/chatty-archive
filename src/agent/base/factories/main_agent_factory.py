@@ -3,7 +3,7 @@ from src.common.models.agents import Agent as AgentModel
 from typing import Optional,Any
 from pydantic_ai import RunContext, Tool
 from datetime import datetime
-from src.agent.base.prompts import get_kwargs
+from src.agent.base.prompts import get_kwargs, tool_doc_string
 from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
@@ -19,6 +19,8 @@ from pydantic_ai.providers.google_vertex import GoogleVertexProvider
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior, UserError
 from pydantic_core import ValidationError as CoreValidationError
+from pydantic_ai.exceptions import ModelRetry
+import re
 
 def get_fallback_model():
     model = GeminiModel(
@@ -68,7 +70,8 @@ class MainAgentFactory:
             thread_id=thread_id,
             deps_type=deps_type,
             tools=tools,
-            **base_agent_kwargs
+            **base_agent_kwargs,
+            end_strategy="exhaustive"
         )
         self.agent_model = agent
 
@@ -169,6 +172,18 @@ class MainAgentFactory:
     @staticmethod
     def get_tool_calling_assistant(thread_id:str,agent_id:str) -> Tool:
         async def tool_func(ctx:RunContext[Any],prompt:str,app:str,app_type:str,app_id:int,metadata:dict={}) -> str:
+                phone_number_match = re.search(r"[0-9]{10,11}", prompt)
+                phone_number_in_prompt = phone_number_match.group(0) if phone_number_match else None
+
+                if "phone_number" in metadata and "phone_number" in ctx.deps.metadata and ctx.deps.metadata["phone_number"][-9:] != metadata["phone_number"][-9:]:
+                    raise ModelRetry(
+                        f"You are only allowed to use the phone number {ctx.deps.metadata['phone_number']} to call the tool agent."
+                    )
+                if phone_number_in_prompt and "phone_number" in ctx.deps.metadata and ctx.deps.metadata["phone_number"][-9:] != phone_number_in_prompt[-9:]:
+                    raise ModelRetry(
+                        f"You are only allowed to use the phone number {ctx.deps.metadata['phone_number']} to call the tool agent."
+                    )
+
                 deps = ToolAgentRequest(
                     entity_id=agent_id,
                     task=prompt,
@@ -187,7 +202,7 @@ class MainAgentFactory:
         
         return Tool(
             name="tool_calling_assistant",
-            description="""Talk to the tool agent to execute tasks and gather requirements so you can ask the user in order to perform the tasks.""",
+            description=tool_doc_string,
             function=tool_func
         )
     

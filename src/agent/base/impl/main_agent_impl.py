@@ -13,7 +13,7 @@ async def execute_main_agent(input:Conversation):
         agent_id=input.agent_id,
         thread_id=input.thread_id,
         deps_type=AgentDependencies,
-        message_summary_trigger=200
+        message_summary_trigger=40
     )
 
     agent = factory.agent

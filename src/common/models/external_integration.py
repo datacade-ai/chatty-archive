@@ -79,3 +79,11 @@ class Integration(SupabaseModel):
             is_active=True,
             apps=app_name
         )
+
+    @classmethod
+    def get_app_integration_by_id(cls, id: int):
+        """Retrieve external integration tools by app name"""
+        return cls.find_one_by(
+            id=id,
+            is_active=True,
+        )
