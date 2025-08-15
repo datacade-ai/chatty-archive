@@ -171,7 +171,7 @@ class MainAgentFactory:
     @staticmethod
     def get_tool_calling_assistant(thread_id:str,agent_id:str) -> Tool:
         async def tool_func(ctx:RunContext[Any],prompt:str,app:str,app_type:str,app_id:int,metadata:dict={}) -> str:
-                if "phone_number" in metadata and "phone_number" not in ctx.deps.metadata and ctx.deps.metadata["phone_number"] != metadata["phone_number"]:
+                if "phone_number" in metadata and "phone_number" in ctx.deps.metadata and ctx.deps.metadata["phone_number"] != metadata["phone_number"]:
                     raise ModelRetry(
                         f"You are only allowed to use the phone number {ctx.deps.metadata['phone_number']} to call the tool agent."
                     )
