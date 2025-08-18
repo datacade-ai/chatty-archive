@@ -66,7 +66,9 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         summarize=False,
         history_model=ToolHistory,
         thread_id=inputs.thread_id,
-        result_type=AgentResponse
+        result_type=AgentResponse,
+        output_retries=3,
+        retries=3
     )
 
     @agent.system_prompt(dynamic=True)
