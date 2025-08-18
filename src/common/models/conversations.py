@@ -1,7 +1,6 @@
-from src.common.model import SupabaseModel
+from src.common.model import SupabaseModel, client
 from enum import Enum
 from typing import Optional,Literal,List,Any
-
 
 class Statuses(str,Enum):
     AI:str = "AI"
@@ -33,3 +32,7 @@ class Conversations(SupabaseModel):
             "*,conversation_tags(*)",
             id=id
         )
+    
+    @classmethod
+    def get_conversations_to_close(cls):
+        return client.rpc("get_conversations_to_close").execute()
