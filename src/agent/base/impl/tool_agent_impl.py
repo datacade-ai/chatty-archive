@@ -150,4 +150,6 @@ def get_models():
         'gpt-4.1-mini',
     )
     
-    return model_1
+    return FallbackModel(
+        model_1,model_2,model_3
+    )
