@@ -17,7 +17,7 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from src.settings import settings
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.models.fallback import FallbackModel
-from pydantic_ai.models.groq import GroqModel
+from pydantic_ai.providers.openrouter import OpenRouterProvider
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -132,8 +132,9 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
     return tools
 
 def get_models():
-    model_1 = GroqModel(
-        "moonshotai/kimi-k2-instruct"
+    model_1 = OpenAIModel(
+        "moonshotai/kimi-k2",
+        provider=OpenRouterProvider(api_key=settings.OPENROUTER_API_KEY)
     )
 
     model_2 = OpenAIModel(
@@ -143,14 +144,10 @@ def get_models():
             temperature=0.6,
             max_tokens=50000
         )
-    )
+    )    
 
     model_3 = OpenAIModel(
         'gpt-4.1-mini',
-    )
-
-    fb = FallbackModel(
-        model_1,model_2,model_3
     )
     
     return model_1
