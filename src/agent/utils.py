@@ -74,15 +74,9 @@ async def summarize_and_save_thread(conversation_id:str):
 
 
 async def get_follow_up_message_for_conversation(conversation_id:str):
-    parsed_messages = await get_parsed_messages(conversation_id)
-    provider = GoogleVertexProvider()
-    model = GeminiModel(
-        model_name="gemini-2.5-flash",
-        provider=provider
-    )
-    
+    parsed_messages = await get_parsed_messages(conversation_id)    
     agent = Agent(
-        model=model,
+        model="gpt-4.1-nano",
         system_prompt=FOLLOW_UP_MESSAGE_PROMPT,
     )
 
