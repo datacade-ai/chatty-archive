@@ -17,7 +17,6 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from src.settings import settings
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.models.fallback import FallbackModel
-from pydantic_ai.providers.openrouter import OpenRouterProvider
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -55,7 +54,15 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         )
     
 
-    prompt = get_system_prompt(inputs.app_name,inputs.app_id,inputs.app_type,inputs.metadata)
+    prompt = get_system_prompt(
+        inputs.app_name,
+        inputs.app_id,
+        inputs.app_type,
+        {
+            **inputs.metadata,
+            "available_tools":[tool.name for tool in tool_agent_builder.tools]
+        }
+    )
     system = prompt.pop("system_prompt")
 
     model = get_models()
@@ -135,11 +142,6 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
 
 def get_models():
     model_1 = OpenAIModel(
-        "moonshotai/kimi-k2",
-        provider=OpenRouterProvider(api_key=settings.OPENROUTER_API_KEY)
-    )
-
-    model_2 = OpenAIModel(
         'REDACTED',
         provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
         settings=ModelSettings(
@@ -148,10 +150,10 @@ def get_models():
         )
     )    
 
-    model_3 = OpenAIModel(
+    model_2 = OpenAIModel(
         'gpt-4.1-mini',
     )
     
     return FallbackModel(
-        model_1,model_2,model_3
+        model_1,model_2
     )
