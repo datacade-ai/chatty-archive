@@ -3,7 +3,7 @@ from pydantic_ai.messages import ModelMessage
 from src.models.message_history import MessagesHistory
 from src.common.models.conversations import Conversations
 from pydantic_ai import Agent
-from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT
+from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT, FOLLOW_UP_MESSAGE_PROMPT
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai.providers.google_vertex import GoogleVertexProvider
 from pydantic_ai.models.gemini import GeminiModel
@@ -44,17 +44,21 @@ def parse_kind(kind:str):
     if kind == "text":
         return "ai"
 
+
+async def get_parsed_messages(conversation_id:str) -> List[ModelMessage]:
+    messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == conversation_id)
+    conversation = Conversations.find_one_by(id=conversation_id)
+    
+    assert messages_history is not None, "AI has no memory of this conversation"
+    assert conversation is not None, "Conversation not found"
+    
+    return ModelMessagesTypeAdapter.validate_python(messages_history.messages)
+   
+
 async def summarize_and_save_thread(conversation_id:str):
     try:
-        messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == conversation_id)
-        conversation = Conversations.find_one_by(id=conversation_id)
-        
-        assert messages_history is not None, "AI has no memory of this conversation"
-        assert conversation is not None, "Conversation not found"
-
-        parsed_messages = parse(
-            ModelMessagesTypeAdapter.validate_python(messages_history.messages)
-        )
+        model_messages = await get_parsed_messages(conversation_id)
+        parsed_messages = parse(model_messages)
 
         agent = Agent(
             model="groq:llama-3.3-70b-versatile",
@@ -67,6 +71,28 @@ async def summarize_and_save_thread(conversation_id:str):
         return {"summary":"summary" }
     
     return {"summary":result.data}
+
+
+async def get_follow_up_message_for_conversation(conversation_id:str):
+    parsed_messages = await get_parsed_messages(conversation_id)
+    provider = GoogleVertexProvider()
+    model = GeminiModel(
+        model_name="gemini-2.5-flash",
+        provider=provider
+    )
+    
+    agent = Agent(
+        model=model,
+        system_prompt=FOLLOW_UP_MESSAGE_PROMPT,
+    )
+
+    user_prompt = f"""
+        Write one cohesive follow-up message that feels personal to the user’s last input and subtly indicates that the conversation will be closed if they do not reply.
+    """
+
+    result = await agent.run(user_prompt, message_history=parsed_messages)
+
+    return result.output
 
 
 async def get_response_from_chunks(contexts: List[str],user_query:str) -> str:
