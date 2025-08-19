@@ -14,7 +14,7 @@ class ToolResult(BaseModel):
     result:Any
 
 class ToolAgentFactory:
-    def __init__(self,tools:List[CustomIntegrationTool],metadata:dict={}):
+    def __init__(self,tools:List[Tool],metadata:dict={}):
         self.tools = tools
         self.metadata = metadata
     
