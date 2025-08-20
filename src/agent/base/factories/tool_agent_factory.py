@@ -86,18 +86,18 @@ class ToolAgentFactory:
                 by_alias=True
             )
             metadata = metadata.model_dump()
-            print(f"metadata: {metadata}")
-            if data.get("items"):
+            
+            if data.get("items") is not None:
                 data = data.get("items")
             request_type = tool.request_type
             
             try:
                 url = tool.api.format(**metadata)
-                logfire.info(f"calling url: {url}")
+
                 headers = tool.headers
                 for key,value in headers.items():
                     headers[key] = value.format(**metadata)
-                logfire.info(f"headers: {headers}")
+
             except KeyError as e:
                 raise ModelRetry(
                     f"{e} is missing please ask the user for it and try again"
@@ -115,14 +115,16 @@ class ToolAgentFactory:
                 data = {
                     "json": data
                 }
-            print("=========Data=========",data)
+                logfire.info(f"URL: {url}")
+                logfire.info(f"Data: {data}")
             async with ClientSession() as session:
                 async with session.request(request_type, url, headers=headers, **data) as response:
-                    response_text = await response.text()
-
+                    if 200 <= response.status < 300:
+                        response_text = await response.text()
+                    else:
+                        return await response.text()
             if response_model:
                 validated = response_model.model_validate_json(response_text)
-                print("=========Response Model=========", validated)
                 return ToolResult(
                     result=validated.model_dump_json()
                 )
