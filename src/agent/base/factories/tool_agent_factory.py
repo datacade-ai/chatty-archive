@@ -163,7 +163,7 @@ class ToolAgentFactory:
                     }
                     key = key[1:]
 
-                inner_model = cls.create_custom_tool_input_model(value,**extra_values)
+                inner_model = cls.create_custom_tool_input_model(value,**extra_values,**kwargs)
                 fields[key] = inner_model if isinstance(inner_model, tuple) else (inner_model, Field(description=value.get("description")))
             
             doc = schema.get("description","")
@@ -173,7 +173,7 @@ class ToolAgentFactory:
             items = schema.get("items")
 
             if items.get("type") == "object":
-                model = cls.create_custom_tool_input_model(items)
+                model = cls.create_custom_tool_input_model(items,**kwargs)
             elif items.get("type") == "string":
                 model = str
             elif items.get("type") == "number":
@@ -183,7 +183,7 @@ class ToolAgentFactory:
             elif items.get("type") == "boolean":
                 model = bool
             elif items.get("type") == "array":
-                model = cls.create_custom_tool_input_model(items)
+                model = cls.create_custom_tool_input_model(items,**kwargs)
             else:
                 model = Any
 
