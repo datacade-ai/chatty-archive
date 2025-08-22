@@ -9,6 +9,7 @@ from pydantic_ai import ModelRetry
 from aiohttp import ClientSession
 from src.agent.base.base_agent import Agent
 import logfire
+from typing import Optional
 
 class ToolResult(BaseModel):
     result:Any
@@ -74,7 +75,8 @@ class ToolAgentFactory:
     def get_tool_callable(cls,tool:CustomIntegrationTool,metadata:dict={}):
         model:Type[BaseModel] = cls.create_custom_tool_input_model(
             tool.parameters,
-            tool.name
+            tool.name,
+            strict=True
             )
         metadata_model = metadata_model_from_tool(tool)
         response_model = cls.create_custom_tool_input_model(tool.expected_output,name=f"{tool.name}_response_model") if tool.expected_output else None
@@ -144,6 +146,7 @@ class ToolAgentFactory:
     @classmethod
     def create_custom_tool_input_model(cls,schema:dict,name="embedded_model",**kwargs):
         schema_type = schema.get("type")
+        strict = kwargs.get("strict",False)
 
         if schema_type == 'object':
             fields = {}
@@ -184,31 +187,31 @@ class ToolAgentFactory:
             else:
                 model = Any
 
-            return (List[model], Field(default_factory=list))
+            return (List[model], Field(default_factory=list,description=items.get("description")))
 
         elif schema_type == 'number':
             return (
-                float,
+                Optional[float] if not strict else float,
                 Field(description=schema.get("description"), **kwargs)
             )
         elif schema_type == 'integer':
             return (
-                int,
+                Optional[int] if not strict else int,
                 Field(description=schema.get("description"), **kwargs)
             )
         elif schema_type == 'string':
             return (
-                str,
+                Optional[str] if not strict else str,
                 Field(description=schema.get("description"), **kwargs)
             )
         elif schema_type == 'boolean':
             return (
-                bool,
+                Optional[bool] if not strict else bool,
                 Field(description=schema.get("description"), **kwargs)
             )
         elif schema_type == 'null':
             return (
-                type(None),
+                Optional[type(None)] if not strict else type(None),
                 Field(description=schema.get("description"), **kwargs)
             )
         elif schema_type is None:
