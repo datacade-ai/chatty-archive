@@ -192,27 +192,27 @@ class ToolAgentFactory:
         elif schema_type == 'number':
             return (
                 Optional[float] if not strict else float,
-                Field(description=schema.get("description"), **kwargs)
+                Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type == 'integer':
             return (
                 Optional[int] if not strict else int,
-                Field(description=schema.get("description"), **kwargs)
+                Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type == 'string':
             return (
                 Optional[str] if not strict else str,
-                Field(description=schema.get("description"), **kwargs)
+                Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type == 'boolean':
             return (
                 Optional[bool] if not strict else bool,
-                Field(description=schema.get("description"), **kwargs)
+                Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type == 'null':
             return (
                 Optional[type(None)] if not strict else type(None),
-                Field(description=schema.get("description"), **kwargs)
+                Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type is None:
             return create_model("Empty", **{})
