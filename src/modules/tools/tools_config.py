@@ -13,7 +13,7 @@ TOOLS_MAPPER = {
     "find_customer_by_identifier": ShopifyTools.find_customer_by_identifier,
     "create_shopify_order": ShopifyTools.create_shopify_order,
     "create_shopify_draft_order": ShopifyTools.create_shopify_draft_order,
-    "find_order_by_customer": ShopifyTools.find_order_by_customer,
+    "find_orders_by_customer": ShopifyTools.find_orders_by_customer,
     "create_ticket": FreshdeskTools.create_ticket,
     "get_event_types": CalendlyTools.get_event_types,
     "get_available_slots": CalendlyTools.get_available_slots,

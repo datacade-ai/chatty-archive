@@ -2,7 +2,7 @@ from src.modules.tools.nango.nango_rest_service import NangoRestService
 from src.modules.tools.tools_config import TOOLS_MAPPER, App_Mapper
 from src.common.models.custom_integration_tool import CustomIntegrationTool
 from src.common.models.external_integration import Integration
-from typing import List,Type
+from typing import List,Type,Any
 from pydantic import BaseModel,create_model,Field
 from pydantic_ai import Tool
 from pydantic_ai import ModelRetry
@@ -11,10 +11,10 @@ from src.agent.base.base_agent import Agent
 import logfire
 
 class ToolResult(BaseModel):
-    result:str
+    result:Any
 
 class ToolAgentFactory:
-    def __init__(self,tools:List[CustomIntegrationTool],metadata:dict={}):
+    def __init__(self,tools:List[Tool],metadata:dict={}):
         self.tools = tools
         self.metadata = metadata
     
@@ -77,7 +77,7 @@ class ToolAgentFactory:
             tool.name
             )
         metadata_model = metadata_model_from_tool(tool)
-
+        response_model = cls.create_custom_tool_input_model(tool.expected_output,name=f"{tool.name}_response_model") if tool.expected_output else None
         if metadata_model is None:
             metadata_model = create_model("Metadata",**{})
 
@@ -86,18 +86,18 @@ class ToolAgentFactory:
                 by_alias=True
             )
             metadata = metadata.model_dump()
-            print(f"metadata: {metadata}")
-            if data.get("items"):
+            
+            if data.get("items") is not None:
                 data = data.get("items")
             request_type = tool.request_type
             
             try:
                 url = tool.api.format(**metadata)
-                logfire.info(f"calling url: {url}")
+
                 headers = tool.headers
                 for key,value in headers.items():
                     headers[key] = value.format(**metadata)
-                logfire.info(f"headers: {headers}")
+
             except KeyError as e:
                 raise ModelRetry(
                     f"{e} is missing please ask the user for it and try again"
@@ -115,14 +115,23 @@ class ToolAgentFactory:
                 data = {
                     "json": data
                 }
-            print("=========Data=========",data)
+                logfire.info(f"URL: {url}")
+                logfire.info(f"Data: {data}")
             async with ClientSession() as session:
                 async with session.request(request_type, url, headers=headers, **data) as response:
-                    response_text = await response.text()
-
-            return ToolResult(
-                result=response_text
-            )
+                    if 200 <= response.status < 300:
+                        response_text = await response.text()
+                    else:
+                        return await response.text()
+            if response_model:
+                validated = response_model.model_validate_json(response_text)
+                return ToolResult(
+                    result=validated.model_dump_json()
+                )
+            else:
+                return ToolResult(
+                    result=response_text
+                )
 
         return Tool(
             func,
@@ -158,7 +167,7 @@ class ToolAgentFactory:
             return create_model(name,**fields, __doc__= doc )
 
         elif schema_type == 'array':
-            items = schema  .get("items")
+            items = schema.get("items")
 
             if items.get("type") == "object":
                 model = cls.create_custom_tool_input_model(items)
@@ -166,27 +175,44 @@ class ToolAgentFactory:
                 model = str
             elif items.get("type") == "number":
                 model = float
-            
-            return (List[model],Field(default_factory=list))
+            elif items.get("type") == "integer":
+                model = int
+            elif items.get("type") == "boolean":
+                model = bool
+            elif items.get("type") == "array":
+                model = cls.create_custom_tool_input_model(items)
+            else:
+                model = Any
+
+            return (List[model], Field(default_factory=list))
 
         elif schema_type == 'number':
             return (
                 float,
-                Field(description=schema.get("description"))
+                Field(description=schema.get("description"), **kwargs)
+            )
+        elif schema_type == 'integer':
+            return (
+                int,
+                Field(description=schema.get("description"), **kwargs)
             )
         elif schema_type == 'string':
-            
             return (
                 str,
-                Field(description=schema.get("description"),**kwargs)
+                Field(description=schema.get("description"), **kwargs)
             )
         elif schema_type == 'boolean':
             return (
                 bool,
-                Field(description=schema.get("description"),**kwargs)
+                Field(description=schema.get("description"), **kwargs)
+            )
+        elif schema_type == 'null':
+            return (
+                type(None),
+                Field(description=schema.get("description"), **kwargs)
             )
         elif schema_type is None:
-            return create_model("Empty",**{})
+            return create_model("Empty", **{})
     
 def metadata_model_from_tool(tool:CustomIntegrationTool):
     params = []

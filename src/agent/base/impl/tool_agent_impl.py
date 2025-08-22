@@ -54,7 +54,15 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         )
     
 
-    prompt = get_system_prompt(inputs.app_name,inputs.app_id,inputs.app_type,inputs.metadata)
+    prompt = get_system_prompt(
+        inputs.app_name,
+        inputs.app_id,
+        inputs.app_type,
+        {
+            **inputs.metadata,
+            "available_tools":[tool.name for tool in tool_agent_builder.tools]
+        }
+    )
     system = prompt.pop("system_prompt")
 
     model = get_models()
@@ -65,7 +73,9 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         summarize=False,
         history_model=ToolHistory,
         thread_id=inputs.thread_id,
-        result_type=AgentResponse
+        result_type=AgentResponse,
+        output_retries=3,
+        retries=3
     )
 
     @agent.system_prompt(dynamic=True)
@@ -138,12 +148,12 @@ def get_models():
             temperature=0.6,
             max_tokens=50000
         )
-    )
+    )    
 
     model_2 = OpenAIModel(
         'gpt-4.1-mini',
     )
-
+    
     return FallbackModel(
         model_1,model_2
     )

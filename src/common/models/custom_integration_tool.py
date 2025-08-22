@@ -16,6 +16,7 @@ class CustomIntegrationTool(SupabaseModel):
     metadata: Optional[Dict] = None
     is_active: bool = True
     docstring:Optional[str] = None
+    expected_output:Optional[Dict] = None
 
     @classmethod
     def save_tool(cls, tool_data: IntegrationCreate):
