@@ -15,6 +15,8 @@ from typing import Any
 from pydantic_ai.models.openai import OpenAIModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from src.settings import settings
+from pydantic_ai.settings import ModelSettings
+from pydantic_ai.models.fallback import FallbackModel
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -52,13 +54,18 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         )
     
 
-    prompt = get_system_prompt(inputs.app_name,inputs.app_id,inputs.app_type,inputs.metadata)
+    prompt = get_system_prompt(
+        inputs.app_name,
+        inputs.app_id,
+        inputs.app_type,
+        {
+            **inputs.metadata,
+            "available_tools":[tool.name for tool in tool_agent_builder.tools]
+        }
+    )
     system = prompt.pop("system_prompt")
 
-    model = OpenAIModel(
-        'REDACTED',
-        provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
-    )
+    model = get_models()
     prompt["model"] = model
 
     agent = tool_agent_builder.get_agent_with_tools(
@@ -66,7 +73,9 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         summarize=False,
         history_model=ToolHistory,
         thread_id=inputs.thread_id,
-        result_type=AgentResponse
+        result_type=AgentResponse,
+        output_retries=3,
+        retries=3
     )
 
     @agent.system_prompt(dynamic=True)
@@ -130,3 +139,21 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
                         tool_with_no_response.remove(tool)
                         tools.append(tool)
     return tools
+
+def get_models():
+    model_1 = OpenAIModel(
+        'REDACTED',
+        provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
+        settings=ModelSettings(
+            temperature=0.6,
+            max_tokens=50000
+        )
+    )    
+
+    model_2 = OpenAIModel(
+        'gpt-4.1-mini',
+    )
+    
+    return FallbackModel(
+        model_1,model_2
+    )

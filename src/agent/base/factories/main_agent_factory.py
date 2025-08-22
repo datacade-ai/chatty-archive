@@ -79,7 +79,7 @@ class MainAgentFactory:
         @self.agent.system_prompt(dynamic=True)
         def system_prompt(ctx:RunContext[Any]) -> str:
             deps_dict = ctx.deps.__dict__ if hasattr(ctx.deps, '__dict__') else ctx.deps
-
+            print("metadata",deps_dict.get("metadata"))
             template = Template(system_prompt_template,trim_blocks=True,lstrip_blocks=True)
             return template.render(
                 available_actions=deps_dict.get("available_actions",[]),
