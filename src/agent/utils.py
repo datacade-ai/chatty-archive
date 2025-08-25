@@ -76,11 +76,11 @@ async def summarize_and_save_thread(conversation_id:str):
 async def get_follow_up_message_for_conversation(conversation_id:str):
     parsed_messages = await get_parsed_messages(conversation_id)    
     agent = Agent(
-        model="gpt-4.1-nano",
+        model="google-gla:gemini-2.5-flash",
         system_prompt=FOLLOW_UP_MESSAGE_PROMPT,
     )
 
-    user_prompt = f"""
+    user_prompt = """
         Write one cohesive follow-up message that feels personal to the user’s last input and subtly indicates that the conversation will be closed if they do not reply.
     """
 
