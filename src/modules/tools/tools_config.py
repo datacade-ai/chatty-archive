@@ -2,12 +2,13 @@ from src.modules.tools.custom_tools.shopify import ShopifyTools
 from src.modules.tools.custom_tools.freshdesk import FreshdeskTools
 from src.modules.tools.custom_tools.calendly import CalendlyTools
 from src.modules.tools.custom_tools.zendesk import ZendeskTools
+from src.modules.tools.custom_tools.google_sheets import GoogleSheetsTools
 
 from pydantic import BaseModel
 
 TOOLS_MAPPER = {
     "find_products_by_title": ShopifyTools.find_products_by_title,
-    "find_products_by_id": ShopifyTools.find_products_by_id,
+    "find_products_by_id": ShopifyTools.find_product_by_id,
     "find_order_by_id": ShopifyTools.find_order_by_id,
     "create_shopify_customer": ShopifyTools.create_shopify_customer,
     "find_customer_by_identifier": ShopifyTools.find_customer_by_identifier,
@@ -17,14 +18,16 @@ TOOLS_MAPPER = {
     "create_ticket": FreshdeskTools.create_ticket,
     "get_event_types": CalendlyTools.get_event_types,
     "get_available_slots": CalendlyTools.get_available_slots,
-    "create_ticket_zendesk": ZendeskTools.create_ticket
+    "create_ticket_zendesk": ZendeskTools.create_ticket,
+    "append_row": GoogleSheetsTools.append_row,
 }
 
 App_Mapper = {
     "shopify": "shopify-api-key",
     "freshdesk":"freshdesk",
     "calendly":"calendly",
-    "zendesk":"zendesk"
+    "zendesk":"zendesk",
+    "google-sheets":"google-sheet"
 }
 
 class AppConnection(BaseModel):

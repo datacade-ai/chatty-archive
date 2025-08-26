@@ -6,9 +6,16 @@ from src.common.models.external_integration import Integration
 from src.agent.base.types import Action, AgentResponse, AvailableActions
 from src.agent.models.conversation import Conversation
 from src.agent.utils import parse
+import logfire
+import time
 
 async def execute_main_agent(input:Conversation):
+    start = time.perf_counter()
+    logfire.info("Execution started at {}".format(start))
     query = await get_media_input(input.latest_user_message)
+    end = time.perf_counter()
+    logfire.info("got media input in {}".format(end-start))
+    start = end
     factory = MainAgentFactory.create_from_agent_id(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
@@ -18,7 +25,9 @@ async def execute_main_agent(input:Conversation):
 
     agent = factory.agent
     history = await agent.get_complete_history()
-
+    end = time.perf_counter()
+    logfire.info("got history in {}".format(end-start))
+    start = end
     integrations = Integration.get_active_integrations_by_entity_id(input.agent_id)
     
     if integrations:
@@ -49,7 +58,9 @@ async def execute_main_agent(input:Conversation):
     )
 
     response = await agent.run(query,deps=deps)
-
+    end = time.perf_counter()
+    logfire.info("got response in {}".format(end-start))
+    start = end
     return AgentResponse(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
