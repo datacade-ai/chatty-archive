@@ -3,6 +3,7 @@ from src.common.models.external_integration import Integration
 from src.agent.base.prompts import get_kwargs
 from src.settings import settings
 from src.common.models.external_integration import IntegrationType
+import logfire
 
 def format_tool_parameters(tools: list):
     formatted_tools = []
@@ -50,7 +51,13 @@ def format_tool_parameters(tools: list):
     return formatted_tools, tool_metadata
 
 def get_system_prompt(app_name: str, app_id: str,app_type:str,metadata:dict={}):
-    model_kwargs = get_kwargs("Tool Agent", label=settings.ENVIRONMENT)
+    try:
+        model_kwargs = get_kwargs("Tool Agent", label=settings.ENVIRONMENT)
+    except Exception as e:
+        logfire.log(f"Error getting system prompt for {app_name}: {e}")
+        logfire.log(settings.ENVIRONMENT)
+        raise Exception(f"Error getting system prompt for {app_name}: {e}")
+    
     system_prompt = model_kwargs.get("system_prompt")
 
     if app_type == IntegrationType.EXTERNAL.value:
