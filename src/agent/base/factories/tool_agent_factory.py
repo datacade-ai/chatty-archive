@@ -33,12 +33,14 @@ class ToolAgentFactory:
     
     @classmethod
     async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str,thread_id:str):
-        tools_needed = set()
-
         integration = Integration.get_app_integration_tools_by_app_name(entity_id,app_name)
 
-        for tool in integration.external_integration_tool:
-            tools_needed.update(tool.external_action.tools_needed)
+        tool_metadata_by_name = {}
+
+        for eit in integration.external_integration_tool:
+            for tool_name in eit.external_action.tools_needed:
+                if tool_name not in tool_metadata_by_name or not tool_metadata_by_name[tool_name]:
+                    tool_metadata_by_name[tool_name] = getattr(eit, "metadata", None)
 
         if not integration.oauth_external_id:
             raise Exception("OAuth external ID is not set for this integration")
@@ -47,25 +49,31 @@ class ToolAgentFactory:
         auth_type = creds.get("credentials",{}).get("type")
         app = creds.get("provider_config_key","")
         tools = []
+        tool_params = None
      
-
         if auth_type == "API_KEY" or auth_type == "BASIC":
             domain = creds.get("connection_config", {}).get("subdomain", "")
             api_key = creds.get("credentials", {}).get("apiKey", "") or creds.get("credentials", {}).get("username", "")
             tool_params = (domain, api_key)
+
         elif auth_type == "OAUTH2" and app != "zendesk":
             access_token = creds.get("credentials", {}).get("access_token", "")
             tool_params = (access_token,)
+
         elif auth_type == "OAUTH2" and app == "zendesk":
             access_token = creds.get("credentials", {}).get("access_token", "")
             subdomain = creds.get("connection_config", {}).get("subdomain", "")
             tool_params = (subdomain,access_token,thread_id)
 
+
         if tool_params:
-            for tool_name in tools_needed:
+            for tool_name, tool_metadata in tool_metadata_by_name.items():
                 if tool_name in TOOLS_MAPPER:
                     tool_func = TOOLS_MAPPER[tool_name]
-                    tool = tool_func(*tool_params)
+                    try:
+                        tool = tool_func(*tool_params, tool_metadata) if tool_metadata else tool_func(*tool_params)
+                    except TypeError:
+                        tool = tool_func(*tool_params)
                     tools.append(tool)
         
         return cls(tools)
@@ -213,6 +221,7 @@ class ToolAgentFactory:
             )
         elif schema_type is None:
             return create_model("Empty", **{})
+    
     
 def metadata_model_from_tool(tool:CustomIntegrationTool):
     params = []
