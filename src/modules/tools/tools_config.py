@@ -27,7 +27,7 @@ App_Mapper = {
     "freshdesk":"freshdesk",
     "calendly":"calendly",
     "zendesk":"zendesk",
-    "google-sheet":"google-sheet"
+    "google-sheets":"google-sheet"
 }
 
 class AppConnection(BaseModel):
