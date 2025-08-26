@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 TOOLS_MAPPER = {
     "find_products_by_title": ShopifyTools.find_products_by_title,
-    "find_products_by_id": ShopifyTools.find_products_by_id,
+    "find_products_by_id": ShopifyTools.find_product_by_id,
     "find_order_by_id": ShopifyTools.find_order_by_id,
     "create_shopify_customer": ShopifyTools.create_shopify_customer,
     "find_customer_by_identifier": ShopifyTools.find_customer_by_identifier,
