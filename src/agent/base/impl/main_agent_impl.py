@@ -27,8 +27,12 @@ async def execute_main_agent(input:Conversation):
     )
 
     agent = factory.agent
+    fetch_history_start = time.perf_counter()
     history = await agent.get_complete_history()
 
+    end = time.perf_counter()
+    logfire.info("got history in {}".format(end-fetch_history_start))
+    start = end
     integrations = Integration.get_active_integrations_by_entity_id(input.agent_id)
     
     if integrations:

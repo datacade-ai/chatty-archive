@@ -1,6 +1,5 @@
-from pydantic_ai import (
-    Agent as PydanticAgent
-    )
+from pydantic_ai import (Agent as PydanticAgent )
+from src.common.redis_client import redis_client
 from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter
 from typing import List, Union
 from src.models.message_history import MessagesHistory
@@ -42,31 +41,40 @@ class Agent(PydanticAgent):
         if self.history:
             return self.history
         else:
+            cached_history = await redis_client.get(f"history:{self.thread_id}")
+
+            if cached_history:
+                self.history = MessagesHistory(**cached_history,thread_id=self.thread_id)
+                return self.history
+
             messages_history = await self.history_model.find_one(self.history_model.thread_id == self.thread_id)
+
             if messages_history:
                 self.history = messages_history
+                await redis_client.add(f"history:{self.thread_id}", messages_history.model_dump())
                 return messages_history
             else:
                 return None
 
     async def summarize_conversation(self,messages:List[ModelMessage]):
+        
+        if len(messages) <= self.message_summary_trigger or not self.summarize:
+            return {
+                "past_conversation_summary": "",
+                "messages": messages
+            }
+
         agent = PydanticAgent(
             model="groq:llama-3.3-70b-versatile",
             system_prompt=SUMMARIZE_PROMPT
         )
 
-        if len(messages) > self.message_summary_trigger and self.summarize:
-            conversation = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parse(messages)])
-            result = await agent.run(f"Summarize this conversation:\n{conversation}")
-            return {
-                "past_conversation_summary": result.output,
-                "messages": messages[:1] + messages[-30:]
-            }
-        else:
-            return {
-                "past_conversation_summary": "",
-                "messages": messages
-            }
+        conversation = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in parse(messages)])
+        result = await agent.run(f"Summarize this conversation:\n{conversation}")
+        return {
+            "past_conversation_summary": result.output,
+            "messages": messages[:1] + messages[-30:]
+        }
     
     async def purge_memory(self):
         await self.history_model.find_one(self.history_model.thread_id == self.thread_id).delete()
@@ -91,4 +99,6 @@ class Agent(PydanticAgent):
                     messages=messages,
                 )
             )
+        
+        await redis_client.add(f"history:{self.thread_id}", data)
         return {}
