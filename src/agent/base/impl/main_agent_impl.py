@@ -18,13 +18,20 @@ from pydantic_core import ValidationError as CoreValidationError
 
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
-
+    end = time.perf_counter()
+    logfire.info("got media input in {}".format(end-start))
+    start = end
+    
+    factory_start = time.perf_counter()
     factory = MainAgentFactory.create_from_agent_id(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
         deps_type=AgentDependencies,
         message_summary_trigger=40
     )
+    end = time.perf_counter()
+    logfire.info("factory took {}".format(end-factory_start))
+    start = end
 
     agent = factory.agent
     fetch_history_start = time.perf_counter()
