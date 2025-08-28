@@ -3,12 +3,25 @@ from src.modules.tools.tools_config import TOOLS_MAPPER, App_Mapper
 from src.common.models.custom_integration_tool import CustomIntegrationTool
 from src.common.models.external_integration import Integration
 from typing import List,Type,Any
-from pydantic import BaseModel,create_model,Field
+from pydantic import BaseModel,create_model,Field, BeforeValidator
 from pydantic_ai import Tool
 from pydantic_ai import ModelRetry
 from aiohttp import ClientSession
 from src.agent.base.base_agent import Agent
 import logfire
+from typing import Optional, Annotated
+import json
+
+def _coerce_to_string(value):
+    if value is None or value == "" or isinstance(value,str):
+        return value
+    
+    try:
+        if isinstance(value, (dict, list)):
+            return json.dumps(value, ensure_ascii=False)
+        return str(value)
+    except Exception:
+        return str(value)
 
 class ToolResult(BaseModel):
     result:Any
@@ -82,7 +95,8 @@ class ToolAgentFactory:
     def get_tool_callable(cls,tool:CustomIntegrationTool,metadata:dict={}):
         model:Type[BaseModel] = cls.create_custom_tool_input_model(
             tool.parameters,
-            tool.name
+            tool.name,
+            strict=True
             )
         metadata_model = metadata_model_from_tool(tool)
         response_model = cls.create_custom_tool_input_model(tool.expected_output,name=f"{tool.name}_response_model") if tool.expected_output else None
@@ -152,6 +166,7 @@ class ToolAgentFactory:
     @classmethod
     def create_custom_tool_input_model(cls,schema:dict,name="embedded_model",**kwargs):
         schema_type = schema.get("type")
+        strict = kwargs.get("strict",False)
 
         if schema_type == 'object':
             fields = {}
@@ -168,7 +183,7 @@ class ToolAgentFactory:
                     }
                     key = key[1:]
 
-                inner_model = cls.create_custom_tool_input_model(value,**extra_values)
+                inner_model = cls.create_custom_tool_input_model(value,**extra_values,**kwargs)
                 fields[key] = inner_model if isinstance(inner_model, tuple) else (inner_model, Field(description=value.get("description")))
             
             doc = schema.get("description","")
@@ -178,7 +193,7 @@ class ToolAgentFactory:
             items = schema.get("items")
 
             if items.get("type") == "object":
-                model = cls.create_custom_tool_input_model(items)
+                model = cls.create_custom_tool_input_model(items,**kwargs)
             elif items.get("type") == "string":
                 model = str
             elif items.get("type") == "number":
@@ -188,36 +203,37 @@ class ToolAgentFactory:
             elif items.get("type") == "boolean":
                 model = bool
             elif items.get("type") == "array":
-                model = cls.create_custom_tool_input_model(items)
+                model = cls.create_custom_tool_input_model(items,**kwargs)
             else:
                 model = Any
 
-            return (List[model], Field(default_factory=list))
+            return (List[model], Field(default_factory=list,description=items.get("description")))
 
         elif schema_type == 'number':
             return (
-                float,
-                Field(description=schema.get("description"), **kwargs)
+                Optional[float] if not strict else float,
+                Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type == 'integer':
             return (
-                int,
-                Field(description=schema.get("description"), **kwargs)
+                Optional[int] if not strict else int,
+                Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type == 'string':
+            str_type = Annotated[Optional[str], BeforeValidator(_coerce_to_string)] if not strict else str
             return (
-                str,
-                Field(description=schema.get("description"), **kwargs)
+                str_type,
+                Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type == 'boolean':
             return (
-                bool,
-                Field(description=schema.get("description"), **kwargs)
+                Optional[bool] if not strict else bool,
+                Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type == 'null':
             return (
-                type(None),
-                Field(description=schema.get("description"), **kwargs)
+                Optional[type(None)] if not strict else type(None),
+                Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type is None:
             return create_model("Empty", **{})
