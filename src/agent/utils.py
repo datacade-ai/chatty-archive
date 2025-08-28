@@ -21,6 +21,7 @@ def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
                     "role":parse_kind(part.part_kind),
                     "created_at":message.timestamp if hasattr(message,"timestamp") else ""
                 })
+
             elif isinstance(part.content, list):
                 data = {
                         "role":parse_kind(part.part_kind),
@@ -37,6 +38,13 @@ def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
 
                 clean_messages.append(data)
     return clean_messages
+
+def filter_tool_calls(messages:List[ModelMessage]) -> List[ModelMessage]:
+    return [
+        m for m in messages
+        if m.parts and m.parts[0].part_kind not in {"tool-call", "tool-return","retry-prompt"}
+    ]
+
 
 def parse_kind(kind:str):
     if kind == "user-prompt":
@@ -74,7 +82,9 @@ async def summarize_and_save_thread(conversation_id:str):
 
 
 async def get_follow_up_message_for_conversation(conversation_id:str):
-    parsed_messages = await get_parsed_messages(conversation_id)    
+    parsed_messages = await get_parsed_messages(conversation_id)
+    filtered_messages = filter_tool_calls(parsed_messages)
+
     agent = Agent(
         model="google-gla:gemini-2.5-flash",
         system_prompt=FOLLOW_UP_MESSAGE_PROMPT,
@@ -84,7 +94,7 @@ async def get_follow_up_message_for_conversation(conversation_id:str):
         Write one cohesive follow-up message that feels personal to the user’s last input and subtly indicates that the conversation will be closed if they do not reply.
     """
 
-    result = await agent.run(user_prompt, message_history=parsed_messages)
+    result = await agent.run(user_prompt, message_history=filtered_messages)
 
     return result.output
 

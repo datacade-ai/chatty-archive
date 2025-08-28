@@ -3,13 +3,25 @@ from src.modules.tools.tools_config import TOOLS_MAPPER, App_Mapper
 from src.common.models.custom_integration_tool import CustomIntegrationTool
 from src.common.models.external_integration import Integration
 from typing import List,Type,Any
-from pydantic import BaseModel,create_model,Field
+from pydantic import BaseModel,create_model,Field, BeforeValidator
 from pydantic_ai import Tool
 from pydantic_ai import ModelRetry
 from aiohttp import ClientSession
 from src.agent.base.base_agent import Agent
 import logfire
-from typing import Optional
+from typing import Optional, Annotated
+import json
+
+def _coerce_to_string(value):
+    if value is None or value == "" or isinstance(value,str):
+        return value
+    
+    try:
+        if isinstance(value, (dict, list)):
+            return json.dumps(value, ensure_ascii=False)
+        return str(value)
+    except Exception:
+        return str(value)
 
 class ToolResult(BaseModel):
     result:Any
@@ -208,8 +220,9 @@ class ToolAgentFactory:
                 Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type == 'string':
+            str_type = Annotated[Optional[str], BeforeValidator(_coerce_to_string)] if not strict else str
             return (
-                Optional[str] if not strict else str,
+                str_type,
                 Field(description=schema.get("description"),default=None if not strict else ...)
             )
         elif schema_type == 'boolean':
