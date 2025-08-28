@@ -85,8 +85,6 @@ async def get_follow_up_message_for_conversation(conversation_id:str):
     parsed_messages = await get_parsed_messages(conversation_id)
     filtered_messages = filter_tool_calls(parsed_messages)
 
-    print("filtered_messages->",filtered_messages)
-
     agent = Agent(
         model="google-gla:gemini-2.5-flash",
         system_prompt=FOLLOW_UP_MESSAGE_PROMPT,
