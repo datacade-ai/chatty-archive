@@ -8,6 +8,8 @@ from src.agent.models.conversation import Conversation
 from src.agent.utils import parse
 import logfire
 import time
+from pydantic_ai import Agent
+from src.agent.base.prompts import clean_response_prompt
 
 async def execute_main_agent(input:Conversation):
     start = time.perf_counter()
@@ -61,10 +63,29 @@ async def execute_main_agent(input:Conversation):
     end = time.perf_counter()
     logfire.info("got response in {}".format(end-start))
     start = end
+    
+    message_response = parse(response.all_messages())[-1:]
+
+    if message_response[0].get("content").strip().startswith("THOUGHT"):
+        cleaner_agent = Agent(
+            model='groq:openai/gpt-oss-20b',
+            system_prompt=clean_response_prompt
+        )
+        cleaned_agent_response = await cleaner_agent.run(message_response[0].get("content"))
+
+        cleaned_response = [
+            {
+                "role":message_response[0].get("role"),
+                "content":cleaned_agent_response.output
+            }
+        ]
+    else:
+        cleaned_response = message_response
+
     return AgentResponse(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
-        messages=parse(response.all_messages())[-1:],
+        messages=cleaned_response,
         tools_used=deps.tools_used,
         past_conversation_summary=history.past_conversation_summary if history and history.past_conversation_summary else "No past history",
         metadata=input.metadata,
