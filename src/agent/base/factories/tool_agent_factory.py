@@ -196,7 +196,8 @@ class ToolAgentFactory:
             if items.get("type") == "object":
                 model = cls.create_custom_tool_input_model(items,name=name+"_inner_model",**kwargs)
             elif items.get("type") == "string":
-                model = str
+                str_type = Annotated[Optional[str], BeforeValidator(_coerce_to_string)] if not strict else str
+                model = str_type
             elif items.get("type") == "number":
                 model = float
             elif items.get("type") == "integer":
