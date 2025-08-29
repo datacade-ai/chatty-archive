@@ -148,12 +148,21 @@ def get_models():
             temperature=0.6,
             max_tokens=50000
         )
-    )    
+    )
 
     model_2 = OpenAIModel(
+        'REDACTED',
+        provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
+        settings=ModelSettings(
+            temperature=0.6,
+            max_tokens=50000
+        )
+    )
+
+    model_3 = OpenAIModel(
         'gpt-4.1-mini',
     )
     
     return FallbackModel(
-        model_1,model_2
+        model_1,model_2,model_3
     )
