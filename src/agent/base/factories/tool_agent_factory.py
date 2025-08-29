@@ -104,11 +104,12 @@ class ToolAgentFactory:
             metadata_model = create_model("Metadata",**{})
 
         async def func(data:model,metadata:metadata_model): # type: ignore
+            logfire.info(f"Data json schema: {data.model_json_schema()}")
             data = data.model_dump(
                 by_alias=True
             )
             metadata = metadata.model_dump()
-            
+            logfire.info(f"Data: {data}")
             if data.get("items") is not None:
                 data = data.get("items")
             request_type = tool.request_type
