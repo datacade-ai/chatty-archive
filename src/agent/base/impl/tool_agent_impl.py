@@ -142,8 +142,8 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
 
 def get_models():
     model_1 = OpenAIModel(
-        'REDACTED',
-        provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
+        'glm-4.5-air',
+        provider=OpenAIProvider(api_key=settings.GLM_API_KEY,base_url="https://example.invalid"),
         settings=ModelSettings(
             temperature=0.6,
             max_tokens=50000

@@ -42,7 +42,7 @@ def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
 def filter_tool_calls(messages:List[ModelMessage]) -> List[ModelMessage]:
     return [
         m for m in messages
-        if m.parts and m.parts[0].part_kind not in {"system-prompt", "tool-call", "tool-return"}
+        if m.parts and m.parts[0].part_kind not in {"tool-call", "tool-return","retry-prompt"}
     ]
 
 
