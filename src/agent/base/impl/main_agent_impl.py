@@ -6,18 +6,14 @@ from src.common.models.external_integration import Integration
 from src.agent.base.types import Action, AgentResponse, AvailableActions
 from src.agent.models.conversation import Conversation
 from src.agent.utils import parse
-import logfire
-import time
 from pydantic_ai import Agent
 from src.agent.base.prompts import clean_response_prompt
+from src.agent.base.impl.exceptions import EmptyResponseError
+import logfire
 
 async def execute_main_agent(input:Conversation):
-    start = time.perf_counter()
-    logfire.info("Execution started at {}".format(start))
     query = await get_media_input(input.latest_user_message)
-    end = time.perf_counter()
-    logfire.info("got media input in {}".format(end-start))
-    start = end
+
     factory = MainAgentFactory.create_from_agent_id(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
@@ -27,9 +23,7 @@ async def execute_main_agent(input:Conversation):
 
     agent = factory.agent
     history = await agent.get_complete_history()
-    end = time.perf_counter()
-    logfire.info("got history in {}".format(end-start))
-    start = end
+
     integrations = Integration.get_active_integrations_by_entity_id(input.agent_id)
     
     if integrations:
@@ -59,29 +53,16 @@ async def execute_main_agent(input:Conversation):
         sources=[]
     )
 
-    response = await agent.run(query,deps=deps)
-    end = time.perf_counter()
-    logfire.info("got response in {}".format(end-start))
-    start = end
+    for i in range(3):
+        try:
+            response = await agent.run(query,deps=deps)
+            cleaned_response = await clean_response(parse(response.all_messages())[-1:])
+            break
+        except EmptyResponseError as e:
+            logfire.info("Gemini agent returned an empty response, retrying...")
+
+    await agent.save_longterm_memory()
     
-    message_response = parse(response.all_messages())[-1:]
-
-    if message_response[0].get("content").strip().startswith("THOUGHT"):
-        cleaner_agent = Agent(
-            model='groq:openai/gpt-oss-20b',
-            system_prompt=clean_response_prompt
-        )
-        cleaned_agent_response = await cleaner_agent.run(message_response[0].get("content"))
-
-        cleaned_response = [
-            {
-                "role":message_response[0].get("role"),
-                "content":cleaned_agent_response.output
-            }
-        ]
-    else:
-        cleaned_response = message_response
-
     return AgentResponse(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
@@ -92,3 +73,24 @@ async def execute_main_agent(input:Conversation):
         usage=response.usage(),
         sources=deps.sources
     )
+
+async def clean_response(response):
+    if response[0].get("content").strip().startswith("THOUGHT"):
+        cleaner_agent = Agent(
+            model='groq:openai/gpt-oss-20b',
+            system_prompt=clean_response_prompt
+        )
+        cleaned_agent_response = await cleaner_agent.run(response[0].get("content"))
+
+        cleaned_response = [
+            {
+                "role":response[0].get("role"),
+                "content":cleaned_agent_response.output
+            }
+        ]
+    elif response[0].get("content").strip() == "":
+        raise EmptyResponseError()
+    else:
+        cleaned_response = response
+    
+    return cleaned_response

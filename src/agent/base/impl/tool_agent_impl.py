@@ -100,8 +100,10 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
             tools=[]
         )
 
-    if agent_response.data.task_completed:
+    if agent_response.output.task_completed:
         await agent.purge_memory()
+    else:
+        await agent.save_longterm_memory()
 
     tools = get_tool_calls(agent_response.all_messages(),inputs.app_name)
 

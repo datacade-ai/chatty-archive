@@ -9,8 +9,6 @@ from src.agent.base.prompts import SUMMARIZE_PROMPT
 from beanie.operators import Set
 from src.settings import settings
 from beanie import Document
-import logfire
-import time
 
 class Agent(PydanticAgent):
     def __init__(self, *args, **kwargs):
@@ -19,27 +17,17 @@ class Agent(PydanticAgent):
         self.history:MessagesHistory = None
         self.history_model:Document = kwargs.pop("history_model", MessagesHistory)
         self.summarize = kwargs.pop("summarize", True)
+        self.response = None
         
         super().__init__(*args, **kwargs)
 
     async def run(self, *args, **kwargs):
-        start = time.perf_counter()
-        logfire.info("Agent run started at {}".format(start))
         if self.thread_id:
           kwargs["message_history"] = kwargs.get("message_history") or await self.fetch_message_history()
-        end = time.perf_counter()
-        logfire.info("Agent run fetched message history in {}".format(end-start))
-        start = end
-        response = await super().run(*args, **kwargs)
-        end = time.perf_counter()
-        logfire.info("Agent run response in {}".format(end-start))
-        start = end
-        if self.thread_id:
-            await self.save_longterm_memory(response.all_messages())
-        end = time.perf_counter()
-        logfire.info("Agent run saved longterm memory in {}".format(end-start))
-        start = end
-        return response
+
+        self.response = await super().run(*args, **kwargs)
+        
+        return self.response
 
     async def fetch_message_history(self) -> Union[List[ModelMessage],None]:
         history = await self.get_complete_history()
@@ -83,7 +71,8 @@ class Agent(PydanticAgent):
     async def purge_memory(self):
         await self.history_model.find_one(self.history_model.thread_id == self.thread_id).delete()
     
-    async def save_longterm_memory(self,messages:List[ModelMessage]):
+    async def save_longterm_memory(self):
+        messages = self.response.all_messages()
         summary = await self.summarize_conversation(messages)
 
         messages = ModelMessagesTypeAdapter.dump_python(summary.get("messages"))
