@@ -71,11 +71,11 @@ class Agent(PydanticAgent):
     async def purge_memory(self):
         await self.history_model.find_one(self.history_model.thread_id == self.thread_id).delete()
     
-    async def save_longterm_memory(self):
-        messages = self.response.all_messages()
+    async def save_longterm_memory(self,messages:List[ModelMessage]|List[dict]):
         summary = await self.summarize_conversation(messages)
 
-        messages = ModelMessagesTypeAdapter.dump_python(summary.get("messages"))
+        if isinstance(messages, list) and messages and not isinstance(messages[0], dict):
+            messages = ModelMessagesTypeAdapter.dump_python(summary.get("messages"))
         
         data = {
                 "messages": messages,

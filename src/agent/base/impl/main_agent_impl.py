@@ -9,6 +9,7 @@ from src.agent.utils import parse
 from pydantic_ai import Agent
 from src.agent.base.prompts import clean_response_prompt
 from src.agent.base.impl.exceptions import EmptyResponseError
+from pydantic_ai.messages import ModelResponse,TextPart
 import logfire
 
 async def execute_main_agent(input:Conversation):
@@ -56,13 +57,23 @@ async def execute_main_agent(input:Conversation):
     for i in range(3):
         try:
             response = await agent.run(query,deps=deps)
-            cleaned_response = await clean_response(parse(response.all_messages())[-1:])
+            cleaned_response,cleaned = await clean_response(parse(response.all_messages())[-1:])
             break
-        except EmptyResponseError as e:
+        except EmptyResponseError as _:
             logfire.info("Gemini agent returned an empty response, retrying...")
 
-    await agent.save_longterm_memory()
-    
+    if not cleaned:
+        await agent.save_longterm_memory(response.all_messages())
+    else:
+        messages = response.all_messages()
+        messages[-1] = ModelResponse(
+            parts=[TextPart(
+                content=cleaned_response[0].get("content")
+            )],
+            model_name='gemini-2.5-flash'
+        )
+        await agent.save_longterm_memory(messages)
+
     return AgentResponse(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
@@ -75,6 +86,7 @@ async def execute_main_agent(input:Conversation):
     )
 
 async def clean_response(response):
+    cleaned = False
     if response[0].get("content").strip().startswith("THOUGHT"):
         cleaner_agent = Agent(
             model='groq:openai/gpt-oss-20b',
@@ -88,9 +100,10 @@ async def clean_response(response):
                 "content":cleaned_agent_response.output
             }
         ]
+        cleaned = True
     elif response[0].get("content").strip() == "":
         raise EmptyResponseError()
     else:
         cleaned_response = response
     
-    return cleaned_response
+    return cleaned_response,cleaned
