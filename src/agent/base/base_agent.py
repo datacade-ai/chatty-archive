@@ -22,7 +22,7 @@ class Agent(PydanticAgent):
         super().__init__(*args, **kwargs)
 
     async def run(self, *args, **kwargs):
-        if self.thread_id:
+        if self.thread_id and kwargs.get("message_history") is None:
           kwargs["message_history"] = kwargs.get("message_history") or await self.fetch_message_history()
 
         self.response = await super().run(*args, **kwargs)

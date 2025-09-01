@@ -53,26 +53,27 @@ async def execute_main_agent(input:Conversation):
         memory_context="",
         sources=[]
     )
-
+    response = None
     for i in range(3):
+        response = await agent.run(query,deps=deps,message_history=response.all_messages() if response else None)
+        
         try:
-            response = await agent.run(query,deps=deps)
-            cleaned_response,cleaned = await clean_response(parse(response.all_messages())[-1:])
+            parsed_last_message = parse(response.all_messages())[-1:]
+            
+            cleaned_response = await clean_response(parsed_last_message)
             break
         except EmptyResponseError as _:
+            query = "You gave an empty response. Please give a proper response. Do not apoligize or repeat just continue the conversation."
             logfire.info("Gemini agent returned an empty response, retrying...")
 
-    if not cleaned:
-        await agent.save_longterm_memory(response.all_messages())
-    else:
-        messages = response.all_messages()
-        messages[-1] = ModelResponse(
-            parts=[TextPart(
-                content=cleaned_response[0].get("content")
-            )],
-            model_name='gemini-2.5-flash'
-        )
-        await agent.save_longterm_memory(messages)
+    messages = response.all_messages()
+    messages[-1] = ModelResponse(
+        parts=[TextPart(
+            content=cleaned_response[0].get("content")
+        )],
+        model_name='gemini-2.5-flash'
+    )
+    await agent.save_longterm_memory(messages)
 
     return AgentResponse(
         agent_id=input.agent_id,
@@ -86,24 +87,20 @@ async def execute_main_agent(input:Conversation):
     )
 
 async def clean_response(response):
-    cleaned = False
-    if response[0].get("content").strip().startswith("THOUGHT"):
-        cleaner_agent = Agent(
-            model='groq:openai/gpt-oss-20b',
-            system_prompt=clean_response_prompt
-        )
-        cleaned_agent_response = await cleaner_agent.run(response[0].get("content"))
-
-        cleaned_response = [
-            {
-                "role":response[0].get("role"),
-                "content":cleaned_agent_response.output
-            }
-        ]
-        cleaned = True
-    elif response[0].get("content").strip() == "":
+    if response[0].get("content").strip() == "":
         raise EmptyResponseError()
-    else:
-        cleaned_response = response
+
+    cleaner_agent = Agent(
+        model='groq:openai/gpt-oss-20b',
+        system_prompt=clean_response_prompt
+    )
+    cleaned_agent_response = await cleaner_agent.run(response[0].get("content"))
+
+    cleaned_response = [
+        {
+            "role":response[0].get("role"),
+            "content":cleaned_agent_response.output
+        }
+    ]
     
-    return cleaned_response,cleaned
+    return cleaned_response

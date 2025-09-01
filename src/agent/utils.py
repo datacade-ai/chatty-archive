@@ -1,7 +1,6 @@
 from typing import List
 from pydantic_ai.messages import ModelMessage
 from src.models.message_history import MessagesHistory
-from src.common.models.conversations import Conversations
 from pydantic_ai import Agent
 from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT, FOLLOW_UP_MESSAGE_PROMPT
 from pydantic_ai.messages import ModelMessagesTypeAdapter
@@ -42,7 +41,7 @@ def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
 def filter_tool_calls(messages:List[ModelMessage]) -> List[ModelMessage]:
     return [
         m for m in messages
-        if m.parts and m.parts[0].part_kind not in {"tool-call", "tool-return","retry-prompt"}
+        if m.parts and all(part.part_kind not in {"tool-call", "tool-return","retry-prompt"} for part in m.parts)
     ]
 
 
@@ -55,10 +54,8 @@ def parse_kind(kind:str):
 
 async def get_parsed_messages(conversation_id:str) -> List[ModelMessage]:
     messages_history = await MessagesHistory.find_one(MessagesHistory.thread_id == conversation_id)
-    conversation = Conversations.find_one_by(id=conversation_id)
     
     assert messages_history is not None, "AI has no memory of this conversation"
-    assert conversation is not None, "Conversation not found"
     
     return ModelMessagesTypeAdapter.validate_python(messages_history.messages)
    
@@ -78,23 +75,27 @@ async def summarize_and_save_thread(conversation_id:str):
     except Exception as _:
         return {"summary":"summary" }
     
-    return {"summary":result.data}
+    return {"summary":result.output}
 
 
 async def get_follow_up_message_for_conversation(conversation_id:str):
     parsed_messages = await get_parsed_messages(conversation_id)
-    filtered_messages = filter_tool_calls(parsed_messages)
+    filtered_messages = parse(parsed_messages)
+    conversation_string = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in filtered_messages])
 
     agent = Agent(
         model="google-gla:gemini-2.5-flash",
         system_prompt=FOLLOW_UP_MESSAGE_PROMPT,
     )
 
-    user_prompt = """
+    user_prompt = f"""
         Write one cohesive follow-up message that feels personal to the user’s last input and subtly indicates that the conversation will be closed if they do not reply.
+
+        Here is the conversation:
+        {conversation_string}
     """
 
-    result = await agent.run(user_prompt, message_history=filtered_messages)
+    result = await agent.run(user_prompt)
 
     return result.output
 
@@ -126,4 +127,4 @@ async def get_response_from_chunks(contexts: List[str],user_query:str) -> str:
 
     result = await agent.run(user_prompt)
     
-    return result.data
+    return result.output

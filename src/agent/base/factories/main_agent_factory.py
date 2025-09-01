@@ -231,15 +231,15 @@ class MainAgentFactory:
         
         return Tool(
             name="resolve_conversation",
-            description="""Use this tool only to formally close a conversation.  
-A conversation is resolved *only if* the user’s issue is solved.
-
-Rules:  
-- Always tell the user what the resolution is.  
-- Always ask for explicit confirmation before resolving.  
-- Never resolve automatically or alongside any other tool.  
-- This will be the *last* tool executed in a conversation.
-- ⁠Always send a polite closing message upon successful execution of this tool""",
+            description="""Use this tool only to formally close a conversation. A conversation is resolved if the user’s issue has been resolved or the user says to end the conversation.
+    your_role: |
+      - Ask the user for explicit confirmation before resolving.
+    important_rules: |
+      - Execution is always done by you for this tool.
+      - Never resolve without user consent or alongside any other tool.
+      - This must always be the last tool executed in a conversation..
+      - Never say you are doing something or will do something (e.g. “I’m doing this now”). Only report outcome after the tool call.
+      - Always send a polite closing message upon successful execution of this tool.""",
             function=tool_func
         )
 
