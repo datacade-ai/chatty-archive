@@ -17,6 +17,9 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from src.settings import settings
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.models.fallback import FallbackModel
+from pydantic_ai.exceptions import UnexpectedModelBehavior, UserError
+from pydantic_core import ValidationError as CoreValidationError
+from openai import APIStatusError
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -143,7 +146,7 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
     return tools
 
 def get_models():
-    model_3 = OpenAIModel(
+    model_1 = OpenAIModel(
         'glm-4.5-air',
         provider=OpenAIProvider(api_key=settings.GLM_API_KEY,base_url="https://example.invalid"),
         settings=ModelSettings(
@@ -161,10 +164,11 @@ def get_models():
         )
     )
 
-    model_1 = OpenAIModel(
+    model_3 = OpenAIModel(
         'gpt-4.1-mini',
     )
     
     return FallbackModel(
-        model_1,model_2,model_3
+        model_1,model_2,model_3,
+        fallback_on=(ModelHTTPError,UnexpectedModelBehavior,UserError,CoreValidationError,APIStatusError)
     )

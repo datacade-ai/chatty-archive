@@ -1,11 +1,15 @@
-from firecrawl import FirecrawlApp
 from typing import List
 from src.rag.storage_manager import StorageManager
 from src.common.supabase_async_client import SupbasebaseAsyncClient
 from src.common.models.knowledge_bases import KnowledgeBaseCreate, KnowledgeBases
 from src.settings import settings
 
-app = FirecrawlApp(api_key=settings.FIRECRAWL_API_KEY)
+def get_firecrawl_app():
+    try:
+        from firecrawl import FirecrawlApp
+    except Exception as exc:
+        raise RuntimeError(f"Firecrawl is not available or incompatible: {exc}")
+    return FirecrawlApp(api_key=settings.FIRECRAWL_API_KEY)
 
 def sanitize_url_to_filename(url: str) -> str:
     filename = url.replace('://', '_').replace('/', '_')
@@ -14,6 +18,7 @@ def sanitize_url_to_filename(url: str) -> str:
     return filename
 
 def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id: str):
+    app = get_firecrawl_app()
     response = app.async_batch_scrape_urls(
         urls=urls,
         formats=["rawHtml"],
