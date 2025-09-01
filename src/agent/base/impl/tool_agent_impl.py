@@ -20,6 +20,7 @@ from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UserError
 from pydantic_core import ValidationError as CoreValidationError
 from openai import APIStatusError
+from pydantic_ai.providers.openrouter import OpenRouterProvider
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -147,8 +148,8 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
 
 def get_models():
     model_1 = OpenAIModel(
-        'glm-4.5-air',
-        provider=OpenAIProvider(api_key=settings.GLM_API_KEY,base_url="https://example.invalid"),
+        'z-ai/glm-4.5-air',
+        provider=OpenRouterProvider(api_key=settings.OPENROUTER_API_KEY),
         settings=ModelSettings(
             temperature=0.6,
             max_tokens=50000
@@ -156,8 +157,8 @@ def get_models():
     )
 
     model_2 = OpenAIModel(
-        'REDACTED',
-        provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
+        'moonshotai/kimi-k2',
+        provider=OpenRouterProvider(api_key=settings.OPENROUTER_API_KEY),
         settings=ModelSettings(
             temperature=0.6,
             max_tokens=50000
