@@ -20,13 +20,34 @@ from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior, UserError
 from pydantic_core import ValidationError as CoreValidationError
 from pydantic_ai.exceptions import ModelRetry
+from pydantic_ai.models.groq import GroqModel
 import re
 
-def get_fallback_model():
-    model = GeminiModel(
-        model_name="gemini-2.5-flash",
+def get_fallback_model(audio_enabled:bool):
+    if audio_enabled:
+        model_1 = GeminiModel(
+            model_name="gemini-2.5-flash",
+        )
+
+        provider = GoogleVertexProvider()
+        model_2 = GeminiModel(
+            model_name="gemini-2.5-flash",
+            provider=provider
+        )
+
+    else:
+        model_1 = GroqModel(
+            model_name="qwen/qwen3-32b",
+        )
+
+        model_2 = GroqModel(
+            model_name="openai/gpt-oss-120b",
+        )
+
+    return FallbackModel(
+        model_1,model_2,
+        fallback_on=(ModelHTTPError,UnexpectedModelBehavior,UserError,CoreValidationError)
     )
-    return model
 
 class MainAgentFactory:
     def __init__(
@@ -60,10 +81,7 @@ class MainAgentFactory:
                 provider=provider
             )
         
-        fallback_model = FallbackModel(
-            model,get_fallback_model(),
-            fallback_on=(ModelHTTPError,UnexpectedModelBehavior,UserError,CoreValidationError)
-        )
+        fallback_model = get_fallback_model(agent.audio_enabled)
 
         self.agent = Agent(
             model=fallback_model,
