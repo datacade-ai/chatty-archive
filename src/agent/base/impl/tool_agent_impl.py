@@ -143,7 +143,7 @@ def get_tool_calls(latest_messages:List[ModelMessage],app_name:str):
     return tools
 
 def get_models():
-    model_1 = OpenAIModel(
+    model_3 = OpenAIModel(
         'glm-4.5-air',
         provider=OpenAIProvider(api_key=settings.GLM_API_KEY,base_url="https://example.invalid"),
         settings=ModelSettings(
@@ -161,7 +161,7 @@ def get_models():
         )
     )
 
-    model_3 = OpenAIModel(
+    model_1 = OpenAIModel(
         'gpt-4.1-mini',
     )
     
