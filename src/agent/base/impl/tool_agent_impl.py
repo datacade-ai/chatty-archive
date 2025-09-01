@@ -13,7 +13,6 @@ from pydantic_ai.agent import AgentRunResult
 from pydantic_ai import RunContext
 from typing import Any
 from pydantic_ai.models.openai import OpenAIModel
-from pydantic_ai.providers.openai import OpenAIProvider
 from src.settings import settings
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.models.fallback import FallbackModel
