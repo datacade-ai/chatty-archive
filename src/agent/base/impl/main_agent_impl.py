@@ -98,7 +98,7 @@ def clean_fallabck_models():
     model_2 = GroqModel(
         model_name="openai/gpt-oss-120b",
     )
-    
+
     return FallbackModel(model_1,model_2,fallback_on=(
         ModelHTTPError,
         UnexpectedModelBehavior,
@@ -117,7 +117,13 @@ async def clean_response(response):
             model=cleaner_model,
             system_prompt=clean_response_prompt
         )
-        cleaned_agent_response = await cleaner_agent.run(response[0].get("content"))
+        prompt_cleaning = f"""Here is the outgoing message that you have to inspect:
+        
+        <outgoing_message>
+        {response[0].get("content")}
+        </outgoing_message>
+        """
+        cleaned_agent_response = await cleaner_agent.run(prompt_cleaning)
 
         cleaned_response = [
             {
