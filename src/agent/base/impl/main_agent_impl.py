@@ -11,6 +11,10 @@ from src.agent.base.prompts import clean_response_prompt
 from src.agent.base.impl.exceptions import EmptyResponseError
 from pydantic_ai.messages import ModelResponse,TextPart
 import logfire
+from pydantic_ai.models.groq import GroqModel
+from pydantic_ai.models.fallback import FallbackModel
+from pydantic_ai.exceptions import ModelHTTPError,UnexpectedModelBehavior,UserError
+from pydantic_core import ValidationError as CoreValidationError
 
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
@@ -86,21 +90,41 @@ async def execute_main_agent(input:Conversation):
         sources=deps.sources
     )
 
+def clean_fallabck_models():
+    model_1 = GroqModel(
+        model_name="qwen/qwen3-32b",
+    )
+    model_2 = GroqModel(
+        model_name="openai/gpt-oss-120b",
+    )
+    return FallbackModel(model_1,model_2,fallback_on=(
+        ModelHTTPError,
+        UnexpectedModelBehavior,
+        UserError,
+        CoreValidationError,
+        UnexpectedModelBehavior
+        )
+    )
+
 async def clean_response(response):
     if response[0].get("content").strip() == "":
         raise EmptyResponseError()
+    try:
+        cleaner_model = clean_fallabck_models()
+        cleaner_agent = Agent(
+            model=cleaner_model,
+            system_prompt=clean_response_prompt
+        )
+        cleaned_agent_response = await cleaner_agent.run(response[0].get("content"))
 
-    cleaner_agent = Agent(
-        model='groq:openai/gpt-oss-20b',
-        system_prompt=clean_response_prompt
-    )
-    cleaned_agent_response = await cleaner_agent.run(response[0].get("content"))
-
-    cleaned_response = [
-        {
-            "role":response[0].get("role"),
-            "content":cleaned_agent_response.output
-        }
-    ]
-    
-    return cleaned_response
+        cleaned_response = [
+            {
+                "role":response[0].get("role"),
+                "content":cleaned_agent_response.output
+            }
+        ]
+        
+        return cleaned_response
+    except Exception as e:
+        logfire.error(f"Error cleaning response: {e}")
+        return response
