@@ -91,10 +91,10 @@ async def execute_main_agent(input:Conversation):
     )
 
 def clean_fallabck_models():
-    model_1 = GroqModel(
+    model_2 = GroqModel(
         model_name="qwen/qwen3-32b",
     )
-    model_2 = GroqModel(
+    model_1 = GroqModel(
         model_name="openai/gpt-oss-120b",
     )
     return FallbackModel(model_1,model_2,fallback_on=(
