@@ -112,7 +112,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
     tools = get_tool_calls(agent_response.all_messages(),inputs.app_name)
 
     return AgentExecutionResponse(
-        message=agent_response.data.response,
+        message=agent_response.output.response,
         tools=tools
     )
 

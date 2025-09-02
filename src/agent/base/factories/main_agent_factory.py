@@ -198,7 +198,7 @@ class MainAgentFactory:
                 
                 ctx.deps.tools_used.extend(x for x in result.tools)
                 
-                return result
+                return result.message
         
         return Tool(
             name="tool_calling_assistant",
