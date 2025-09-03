@@ -77,29 +77,6 @@ async def summarize_and_save_thread(conversation_id:str):
     
     return {"summary":result.output}
 
-
-async def get_follow_up_message_for_conversation(conversation_id:str):
-    parsed_messages = await get_parsed_messages(conversation_id)
-    filtered_messages = parse(parsed_messages)
-    conversation_string = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in filtered_messages])
-
-    agent = Agent(
-        model="google-gla:gemini-2.5-flash",
-        system_prompt=FOLLOW_UP_MESSAGE_PROMPT,
-    )
-
-    user_prompt = f"""
-        Write one cohesive follow-up message that feels personal to the user’s last input and subtly indicates that the conversation will be closed if they do not reply.
-
-        Here is the conversation:
-        {conversation_string}
-    """
-
-    result = await agent.run(user_prompt)
-
-    return result.output
-
-
 async def get_response_from_chunks(contexts: List[str],user_query:str) -> str:
     provider = GoogleVertexProvider()
     model = GeminiModel(
