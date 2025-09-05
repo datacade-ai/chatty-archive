@@ -65,6 +65,7 @@ class Agent(PydanticAgent):
 
             if messages_history:
                 self.history = messages_history
+                print("saving history to redis")
                 await redis_client.add(f"history:{self.model_name}:{self.thread_id}", messages_history.model_dump())
                 return messages_history
             else:
