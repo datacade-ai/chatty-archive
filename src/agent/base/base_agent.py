@@ -20,6 +20,7 @@ class Agent(PydanticAgent):
         self.history_model:Document = kwargs.pop("history_model", MessagesHistory)
         self.summarize = kwargs.pop("summarize", True)
         self.response = None
+        self.model_name = self.history_model.get_collection_name()
         
         super().__init__(*args, **kwargs)
 
@@ -35,8 +36,7 @@ class Agent(PydanticAgent):
         start = end
         if self.thread_id:
             serialized_messages = ModelMessagesTypeAdapter.dump_python(response.all_messages())
-            print(f"saving longterm memory for {self.history_model.get_collection_name()}")
-            save_longterm_memory.delay(self.history_model,self.thread_id,serialized_messages,self.message_summary_trigger,self.summarize)
+            save_longterm_memory.delay(self.model_name,self.thread_id,serialized_messages,self.message_summary_trigger,self.summarize)
         end = time.perf_counter()
         logfire.info("Agent run saved longterm memory in {}".format(end-start))
         start = end
@@ -55,7 +55,7 @@ class Agent(PydanticAgent):
         if self.history:
             return self.history
         else:
-            cached_history = await redis_client.get(f"history:{self.thread_id}")
+            cached_history = await redis_client.get(f"history:{self.model_name}:{self.thread_id}")
 
             if cached_history:
                 self.history = MessagesHistory(**cached_history,thread_id=self.thread_id)
@@ -65,7 +65,7 @@ class Agent(PydanticAgent):
 
             if messages_history:
                 self.history = messages_history
-                await redis_client.add(f"history:{self.thread_id}", messages_history.model_dump())
+                await redis_client.add(f"history:{self.model_name}:{self.thread_id}", messages_history.model_dump())
                 return messages_history
             else:
                 return None
