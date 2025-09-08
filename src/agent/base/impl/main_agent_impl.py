@@ -1,4 +1,3 @@
-
 from src.modules.transcription.transcription import get_media_input
 from src.agent.base.factories.main_agent_factory import MainAgentFactory
 from src.agent.base.types import AgentDependencies
@@ -15,6 +14,7 @@ from pydantic_ai.models.groq import GroqModel
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import ModelHTTPError,UnexpectedModelBehavior,UserError
 from pydantic_core import ValidationError as CoreValidationError
+import time
 
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
