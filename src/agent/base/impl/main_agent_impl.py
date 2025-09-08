@@ -17,6 +17,7 @@ from pydantic_core import ValidationError as CoreValidationError
 import time
 
 async def execute_main_agent(input:Conversation):
+    start = time.perf_counter()
     query = await get_media_input(input.latest_user_message)
     end = time.perf_counter()
     logfire.info("got media input in {}".format(end-start))
@@ -88,7 +89,6 @@ async def execute_main_agent(input:Conversation):
         )],
         model_name='gemini-2.5-flash'
     )
-    await agent.save_longterm_memory(messages)
 
     return AgentResponse(
         agent_id=input.agent_id,
