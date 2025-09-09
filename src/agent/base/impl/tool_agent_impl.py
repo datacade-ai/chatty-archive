@@ -19,7 +19,7 @@ from pydantic_ai.settings import ModelSettings
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UserError
 from pydantic_core import ValidationError as CoreValidationError
-from openai import APIStatusError
+from openai import APIStatusError, APITimeoutError
 
 
 class ToolAgentRequest(BaseModel):
@@ -171,5 +171,12 @@ def get_models():
     
     return FallbackModel(
         model_1,model_2,model_3,
-        fallback_on=(ModelHTTPError,UnexpectedModelBehavior,UserError,CoreValidationError,APIStatusError)
+        fallback_on=(
+            ModelHTTPError,
+            UnexpectedModelBehavior,
+            UserError,
+            CoreValidationError,
+            APIStatusError,
+            APITimeoutError
+            )
     )
