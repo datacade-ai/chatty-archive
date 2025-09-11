@@ -3,14 +3,13 @@ from src.common.redis_client import redis_client
 from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter
 from typing import List, Union
 from src.models.message_history import MessagesHistory
-from src.agent.utils import parse
-from src.agent.base.prompts import SUMMARIZE_PROMPT
 from beanie.operators import Set
 from src.settings import settings
 from beanie import Document
 from tasks import save_longterm_memory
 import logfire
 import time
+import pickle
 
 class Agent(PydanticAgent):
     def __init__(self, *args, **kwargs):
@@ -57,8 +56,8 @@ class Agent(PydanticAgent):
             return self.history
         else:
             cached_history = await redis_client.get(f"history:{self.model_name}:{self.thread_id}")
-
             if cached_history:
+                cached_history = pickle.loads(cached_history)
                 self.history = MessagesHistory(**cached_history,thread_id=self.thread_id)
                 return self.history
 
@@ -66,7 +65,11 @@ class Agent(PydanticAgent):
 
             if messages_history:
                 self.history = messages_history
-                await redis_client.add(f"history:{self.model_name}:{self.thread_id}", messages_history.model_dump())
+                safe = {
+                    "messages": pickle.dumps(ModelMessagesTypeAdapter.dump_python(messages_history.messages)),
+                    "past_conversation_summary": messages_history.past_conversation_summary,
+                }
+                await redis_client.add(f"history:{self.model_name}:{self.thread_id}", safe)
                 return messages_history
             else:
                 return None
