@@ -49,7 +49,7 @@ class UserInvite(SupabaseModel):
             )
 
     @classmethod
-    async def invite_user(cls, email: str, organization_id: str, jwt_token: str) -> dict:
+    async def invite_user(cls, email: str, organization_id: str, jwt_token: str, role: str) -> dict:
         """Main method to handle user invitation process"""
         # Get current user
         current_user = cls.get_user_from_token(jwt_token)
@@ -76,7 +76,7 @@ class UserInvite(SupabaseModel):
                     "redirect_to": f"{settings.NEXT_PUBLIC_URL}/invite-sign-up",
                     "data": {
                         "organization_id": organization_id,
-                        "role": "owner"
+                        "role": role
                     }
                 }
             )
