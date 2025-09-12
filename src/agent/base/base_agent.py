@@ -55,11 +55,16 @@ class Agent(PydanticAgent):
         if self.history:
             return self.history
         else:
-            cached_history = await redis_client.get(f"history:{self.model_name}:{self.thread_id}")
-            if cached_history:
-                cached_history = pickle.loads(cached_history)
-                self.history = MessagesHistory(**cached_history,thread_id=self.thread_id)
-                return self.history
+            try:
+                cached_history = await redis_client.get(f"history:{self.model_name}:{self.thread_id}")
+                
+                if cached_history:
+                    cached_history = pickle.loads(cached_history)
+                    self.history = MessagesHistory(**cached_history,thread_id=self.thread_id)
+                    return self.history
+
+            except Exception as e:
+                logfire.error(f"Error getting complete history from redis: {e}")
 
             messages_history = await self.history_model.find_one(self.history_model.thread_id == self.thread_id)
 
