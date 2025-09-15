@@ -5,12 +5,12 @@ from typing import List, Union
 from src.models.message_history import MessagesHistory
 from src.settings import settings
 from beanie import Document
-from tasks import save_longterm_memory,app
 import logfire
 import pickle
 
 class Agent(PydanticAgent):
     def __init__(self, *args, **kwargs):
+        
         self.thread_id = kwargs.pop("thread_id", None)
         self.message_summary_trigger = kwargs.pop("message_summary_trigger", settings.TOTAL_MESSAGES_SUMMARY_TRIGGER)
         self.history:MessagesHistory = None
@@ -26,10 +26,6 @@ class Agent(PydanticAgent):
         if self.thread_id and kwargs.get("message_history") is None:
           kwargs["message_history"] = kwargs.get("message_history") or await self.fetch_message_history()
         response = await super().run(*args, **kwargs)
-        if self.thread_id:
-            serialized_messages = ModelMessagesTypeAdapter.dump_python(response.all_messages())
-            res = save_longterm_memory.delay(self.model_name,self.thread_id,serialized_messages,self.message_summary_trigger,self.summarize)
-            self.job_id = res.id
         return response
 
     async def fetch_message_history(self) -> Union[List[ModelMessage],None]:
@@ -64,8 +60,5 @@ class Agent(PydanticAgent):
                 return None
     
     async def purge_memory(self):
-        if self.job_id:
-            app.control.revoke(self.job_id,terminate=True,signal="SIGTERM")
         await self.history_model.find_one(self.history_model.thread_id == self.thread_id).delete()
         await redis_client.delete(f"history:{self.model_name}:{self.thread_id}")
-

@@ -15,6 +15,8 @@ from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import ModelHTTPError,UnexpectedModelBehavior,UserError
 from pydantic_core import ValidationError as CoreValidationError
 import time
+from tasks import save_longterm_memory
+from pydantic_ai.messages import ModelMessagesTypeAdapter
 
 async def execute_main_agent(input:Conversation):
     start = time.perf_counter()
@@ -82,6 +84,9 @@ async def execute_main_agent(input:Conversation):
         )],
         model_name='gemini-2.5-flash'
     )
+
+    serialized_messages = ModelMessagesTypeAdapter.dump_python(messages)
+    save_longterm_memory.delay(agent.model_name,input.thread_id,serialized_messages,agent.message_summary_trigger,agent.summarize)
 
     return AgentResponse(
         agent_id=input.agent_id,
