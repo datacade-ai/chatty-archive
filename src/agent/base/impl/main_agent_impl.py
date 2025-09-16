@@ -1,4 +1,3 @@
-
 from src.modules.transcription.transcription import get_media_input
 from src.agent.base.factories.main_agent_factory import MainAgentFactory
 from src.agent.base.types import AgentDependencies
@@ -15,10 +14,12 @@ from pydantic_ai.models.groq import GroqModel
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import ModelHTTPError,UnexpectedModelBehavior,UserError
 from pydantic_core import ValidationError as CoreValidationError
+import time
+from tasks import save_longterm_memory
+from pydantic_ai.messages import ModelMessagesTypeAdapter
 
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
-
     factory = MainAgentFactory.create_from_agent_id(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
@@ -28,7 +29,6 @@ async def execute_main_agent(input:Conversation):
 
     agent = factory.agent
     history = await agent.get_complete_history()
-
     integrations = Integration.get_active_integrations_by_entity_id(input.agent_id)
     
     if integrations:
@@ -77,7 +77,9 @@ async def execute_main_agent(input:Conversation):
         )],
         model_name='gemini-2.5-flash'
     )
-    await agent.save_longterm_memory(messages)
+
+    serialized_messages = ModelMessagesTypeAdapter.dump_python(messages)
+    save_longterm_memory.delay(agent.model_name,input.thread_id,serialized_messages,agent.message_summary_trigger,agent.summarize)
 
     return AgentResponse(
         agent_id=input.agent_id,
