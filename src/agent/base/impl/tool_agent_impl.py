@@ -19,9 +19,9 @@ from pydantic_ai.settings import ModelSettings
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UserError
 from pydantic_core import ValidationError as CoreValidationError
-from openai import APIStatusError
-
-
+from openai import APIStatusError, APITimeoutError
+from tasks import save_longterm_memory
+from pydantic_ai.messages import ModelMessagesTypeAdapter
 class ToolAgentRequest(BaseModel):
     thread_id: str
     entity_id: str
@@ -106,9 +106,11 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
 
     if agent_response.output.task_completed:
         await agent.purge_memory()
-    else:
-        await agent.save_longterm_memory(agent_response.all_messages())
 
+    else:
+        serialized_messages = ModelMessagesTypeAdapter.dump_python(agent_response.all_messages())
+        save_longterm_memory.delay(agent.model_name,inputs.thread_id,serialized_messages,agent.message_summary_trigger,agent.summarize)
+    
     tools = get_tool_calls(agent_response.all_messages(),inputs.app_name)
 
     return AgentExecutionResponse(
@@ -171,5 +173,12 @@ def get_models():
     
     return FallbackModel(
         model_1,model_2,model_3,
-        fallback_on=(ModelHTTPError,UnexpectedModelBehavior,UserError,CoreValidationError,APIStatusError)
+        fallback_on=(
+            ModelHTTPError,
+            UnexpectedModelBehavior,
+            UserError,
+            CoreValidationError,
+            APIStatusError,
+            APITimeoutError
+            )
     )
