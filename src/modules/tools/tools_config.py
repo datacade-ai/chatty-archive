@@ -3,7 +3,7 @@ from src.modules.tools.custom_tools.freshdesk import FreshdeskTools
 from src.modules.tools.custom_tools.calendly import CalendlyTools
 from src.modules.tools.custom_tools.zendesk import ZendeskTools
 from src.modules.tools.custom_tools.google_sheets import GoogleSheetsTools
-
+from src.modules.tools.custom_tools.shopify_public import ShopifyPublicTool
 from pydantic import BaseModel
 
 TOOLS_MAPPER = {
@@ -20,6 +20,9 @@ TOOLS_MAPPER = {
     "get_available_slots": CalendlyTools.get_available_slots,
     "create_ticket_zendesk": ZendeskTools.create_ticket,
     "append_row": GoogleSheetsTools.append_row,
+    "search_product": ShopifyPublicTool.search_product,
+    "create_cart_link": ShopifyPublicTool.create_cart_link,
+    "search_shop_policies_and_faqs": ShopifyPublicTool.search_shop_policies_and_faqs,
 }
 
 App_Mapper = {

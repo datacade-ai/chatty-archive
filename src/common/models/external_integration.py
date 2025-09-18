@@ -17,7 +17,6 @@ class IntegrationCreate(BaseModel):
     user_id: str
     description: str
     type: IntegrationType = IntegrationType.EXTERNAL
-    
 
 class Integration(SupabaseModel):
     __table__ = 'integration'
@@ -32,6 +31,7 @@ class Integration(SupabaseModel):
     external_integration_tool: List[ExternalIntegrationTool] = []
     custom_integration_tool: List[CustomIntegrationTool] = []
     oauth_external_id: Optional[str] = None
+    metadata: Optional[dict] = None
 
     @classmethod
     def save_integration(cls, integration_data: IntegrationCreate):
