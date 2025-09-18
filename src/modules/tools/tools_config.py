@@ -20,9 +20,10 @@ TOOLS_MAPPER = {
     "get_available_slots": CalendlyTools.get_available_slots,
     "create_ticket_zendesk": ZendeskTools.create_ticket,
     "append_row": GoogleSheetsTools.append_row,
-    "search_product": ShopifyPublicTool.search_product,
+    "search_products": ShopifyPublicTool.search_products,
     "create_cart_link": ShopifyPublicTool.create_cart_link,
     "search_shop_policies_and_faqs": ShopifyPublicTool.search_shop_policies_and_faqs,
+    "list_collections": ShopifyPublicTool.list_collections,
 }
 
 App_Mapper = {
