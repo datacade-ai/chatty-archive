@@ -62,7 +62,7 @@ class MainAgentFactory:
         if agent.knowledge_base_enabled:
             tools.append(self.get_knowledge_base_tool(agent))
         
-        if agent.transfer_to_human_enabled:
+        if agent.human_handoff:
             tools.append(self.get_transfer_to_human_tool(thread_id))
         
         if agent.tool_calling_assistant_enabled:
