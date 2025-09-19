@@ -7,7 +7,7 @@ router = APIRouter()
 class InviteUserRequest(BaseModel):
     email: str
     organization_id: str
-
+    role: str
 class InviteUserResponse(BaseModel):
     success: bool
     message: str
@@ -34,6 +34,7 @@ async def invite_user(
     result = await UserInvite.invite_user(
         email=request.email,
         organization_id=request.organization_id,
-        jwt_token=jwt_token
+        jwt_token=jwt_token,
+        role=request.role
     )
     return InviteUserResponse(**result) 
