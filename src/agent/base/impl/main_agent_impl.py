@@ -14,9 +14,10 @@ from pydantic_ai.models.groq import GroqModel
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import ModelHTTPError,UnexpectedModelBehavior,UserError
 from pydantic_core import ValidationError as CoreValidationError
-import time
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
+from pydantic_ai.providers.google_vertex import GoogleVertexProvider
+from pydantic_ai.models.gemini import GeminiModel
 
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
@@ -93,8 +94,10 @@ async def execute_main_agent(input:Conversation):
     )
 
 def clean_fallabck_models():
-    model_1 = GroqModel(
-        model_name="moonshotai/kimi-k2-instruct",
+    provider = GoogleVertexProvider()
+    model_1 = GeminiModel(
+        model_name="gemini-2.0-flash",
+        provider=provider
     )
 
     model_2 = GroqModel(
