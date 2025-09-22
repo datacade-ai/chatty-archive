@@ -44,12 +44,14 @@ class AgentResponse(BaseModel):
         return self.response
 
 async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentExecutionResponse:
-    if inputs.app_type == IntegrationType.EXTERNAL.value:
+    if inputs.app_type == IntegrationType.EXTERNAL.value or inputs.metadata.get("shopify_domain",None):
+        print(f"Creating tool agent for external integration: {inputs.metadata.get('shopify_domain',None)}")
         tool_agent_builder = await ToolAgentFactory.create_for_external_integrations(
             inputs.entity_id, 
             inputs.task, 
             inputs.app_name,
-            inputs.thread_id
+            inputs.thread_id,
+            inputs.metadata
         )
     else:
         tool_agent_builder = await ToolAgentFactory.create_for_custom_integrations(

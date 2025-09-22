@@ -71,14 +71,14 @@ class ToolAgentFactory:
         return tool_params
 
     @classmethod
-    async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str,thread_id:str):
+    async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str,thread_id:str,external_metadata:dict={}):
         tools = []
         integration = Integration.get_app_integration_tools_by_app_name(entity_id,app_name)
         tool_params = None
         
         metadata = integration.metadata or {}
         if metadata.get("public_tools",False) == True:
-            tool_params = metadata.get("tool_params",None)
+            tool_params = {"shopify_domain":external_metadata.get("shopify_domain",None)} if external_metadata.get("shopify_domain",None) else metadata.get("tool_params",None)
             if not tool_params:
                 raise Exception("Tool params are not set for this integration")
             tool_params = tuple(tool_params.values())
