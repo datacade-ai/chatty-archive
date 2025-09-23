@@ -1,4 +1,4 @@
-from src.modules.transcription.transcription import get_media_input
+from src.modules.transcription.transcription import get_media_input, Channel
 from src.agent.base.factories.main_agent_factory import MainAgentFactory
 from src.agent.base.types import AgentDependencies
 from src.common.models.external_integration import Integration
@@ -16,14 +16,22 @@ from pydantic_ai.exceptions import ModelHTTPError,UnexpectedModelBehavior,UserEr
 from pydantic_core import ValidationError as CoreValidationError
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
+from pydantic import BaseModel, Field
+from typing import List, Union
+
+class TableView(BaseModel):
+    rows: List[dict] = Field(default_factory=list,description="The rows of the table that you want to display")
 
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
+    is_widget = input.latest_user_message[0].channel == Channel.WIDGET
+
     factory = MainAgentFactory.create_from_agent_id(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
         deps_type=AgentDependencies,
-        message_summary_trigger=40
+        message_summary_trigger=40,
+        output_type=Union[TableView,str] if is_widget else None
     )
 
     agent = factory.agent
@@ -57,25 +65,33 @@ async def execute_main_agent(input:Conversation):
         sources=[]
     )
     response = None
+    cleaned = False
     for i in range(3):
         response = await agent.run(query,deps=deps,message_history=response.all_messages() if response else None)
-        
         try:
             parsed_last_message = parse(response.all_messages())[-1:]
+
+            if not isinstance(parsed_last_message[0].get("content"),str):
+                cleaned_response = parsed_last_message
+                break
             
             cleaned_response = await clean_response(parsed_last_message)
+            cleaned = True
             break
         except EmptyResponseError as _:
             query = "You gave an empty response. Please give a proper response. Do not apoligize or repeat just continue the conversation."
             logfire.info("Gemini agent returned an empty response, retrying...")
 
     messages = response.all_messages()
-    messages[-1] = ModelResponse(
-        parts=[TextPart(
-            content=cleaned_response[0].get("content")
-        )],
-        model_name='gemini-2.5-flash'
-    )
+
+    if cleaned:
+        print("cleaned_response",cleaned_response)
+        messages[-1] = ModelResponse(
+            parts=[TextPart(
+                content=cleaned_response[0].get("content")
+            )],
+            model_name='gemini-2.5-flash'
+        )
 
     serialized_messages = ModelMessagesTypeAdapter.dump_python(messages)
     save_longterm_memory.delay(agent.model_name,input.thread_id,serialized_messages,agent.message_summary_trigger,agent.summarize)

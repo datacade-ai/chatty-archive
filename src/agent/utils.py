@@ -2,7 +2,7 @@ from typing import List
 from pydantic_ai.messages import ModelMessage
 from src.models.message_history import MessagesHistory
 from pydantic_ai import Agent
-from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT, FOLLOW_UP_MESSAGE_PROMPT
+from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai.providers.google_vertex import GoogleVertexProvider
 from pydantic_ai.models.gemini import GeminiModel
@@ -11,7 +11,17 @@ def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
     clean_messages = []
     for message in messages_history:
         for part in message.parts:
-            if part.part_kind in ("system-prompt", "tool-call", "tool-return"):
+            if part.part_kind in ("system-prompt", "tool-call", "tool-return") and getattr(part,"tool_name","") != "final_result":
+                continue
+
+            if part.part_kind == "tool-call":
+                clean_messages.append({
+                    "content":part.args,
+                    "role":"ai",
+                    "created_at":message.timestamp if hasattr(message,"timestamp") else ""
+                })
+                continue
+            elif part.part_kind == "tool-return":
                 continue
             
             if isinstance(part.content, str):
