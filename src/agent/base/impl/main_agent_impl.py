@@ -24,14 +24,14 @@ class TableView(BaseModel):
 
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
-    is_widget = input.latest_user_message[0].channel == Channel.WIDGET
+    is_widget = input.latest_user_message[0].channel in [ Channel.WIDGET,Channel.PLAYGROUND ]
 
     factory = MainAgentFactory.create_from_agent_id(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
         deps_type=AgentDependencies,
         message_summary_trigger=40,
-        output_type=Union[TableView,str] if is_widget else None
+        output_type=Union[TableView,str] if is_widget else str
     )
 
     agent = factory.agent
