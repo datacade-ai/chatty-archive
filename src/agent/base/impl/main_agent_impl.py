@@ -16,6 +16,8 @@ from pydantic_ai.exceptions import ModelHTTPError,UnexpectedModelBehavior,UserEr
 from pydantic_core import ValidationError as CoreValidationError
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
+from pydantic_ai.providers.google_vertex import GoogleVertexProvider
+from pydantic_ai.models.gemini import GeminiModel
 from pydantic import BaseModel, Field
 from typing import List, Union
 
@@ -108,8 +110,10 @@ async def execute_main_agent(input:Conversation):
     )
 
 def clean_fallabck_models():
-    model_1 = GroqModel(
-        model_name="moonshotai/kimi-k2-instruct",
+    provider = GoogleVertexProvider()
+    model_1 = GeminiModel(
+        model_name="gemini-2.0-flash",
+        provider=provider
     )
 
     model_2 = GroqModel(
