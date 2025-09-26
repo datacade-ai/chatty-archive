@@ -25,7 +25,7 @@ async def get_follow_up_message_for_conversation(conversation_id:str):
 
     parsed_last_message = parse(result.all_messages())[-1:]
 
-    return parsed_last_message.get("content")
+    return parsed_last_message[0].get("content")
 
 
 def get_agent():
