@@ -5,35 +5,55 @@ from src.common.models.external_integration import Integration
 from src.agent.base.types import Action, AgentResponse, AvailableActions
 from src.agent.models.conversation import Conversation
 from src.agent.utils import parse
-from pydantic_ai import Agent
-from src.agent.base.prompts import clean_response_prompt
 from src.agent.base.impl.exceptions import EmptyResponseError
-from pydantic_ai.messages import ModelResponse,TextPart
 import logfire
-from pydantic_ai.models.groq import GroqModel
-from pydantic_ai.models.fallback import FallbackModel
-from pydantic_ai.exceptions import ModelHTTPError,UnexpectedModelBehavior,UserError
-from pydantic_core import ValidationError as CoreValidationError
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
-from pydantic_ai.providers.google_vertex import GoogleVertexProvider
-from pydantic_ai.models.gemini import GeminiModel
-from pydantic import BaseModel, Field
-from typing import List, Union
+from pydantic import BaseModel, Field, HttpUrl
+from typing import List, Optional
+
+class Button(BaseModel):
+    name: str = Field(description="The text of the button")
+    url: HttpUrl = Field(description="The url of the product page")
+
+class Row(BaseModel):
+    name: Optional[str] = Field(None, description="Name of the item, e.g. product name or form label")
+    image_url: Optional[HttpUrl] = Field(None,description="The image url for the product")
+    brand: Optional[str] = Field(None, description="Brand associated with the item")
+    price: Optional[str] = Field(None, description="Price or cost")
+    colors: Optional[List[str]] = Field(None, description="Available colors")
+    sizes: Optional[List[str]] = Field(None, description="Available sizes")
+    stock: Optional[str] = Field(None, description="Stock status or availability")
+    button: Optional[Button] = Field(None, description="Button the user can click to go to the product page populated with the product URL")
 
 class TableView(BaseModel):
-    rows: List[dict] = Field(default_factory=list,description="The rows of the table that you want to display")
+    """
+    The ONLY allowed channel for the final structured response. 
+    This tool must always be used to end the conversation when structured output mode is active. 
+    All responses (TEXT, TABLE, FORM) must be encoded inside the rows array as objects. 
+    Never output markdown tables, JSON blobs, or free text outside this tool.
+    """
+    rows: List[Row] = Field(default_factory=list,description="""
+    "description": "The final structured response rows. Each row is an object representing one unit of output. 
+    Use this for ALL structured responses, not markdown tables. 
+    For TABLE outputs: each row = one item with multiple attributes."
+    """)
+    text_response: Optional[str] = Field(None, description="Used for TEXT outputs where only free text is needed")
+    form: Optional[dict] = Field(None, description="Used for FORM outputs, containing field-value pairs")
 
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
-    is_widget = input.latest_user_message[0].channel in [ Channel.WIDGET,Channel.PLAYGROUND ]
+    is_structured_output = input.latest_user_message[0].channel in [ Channel.WIDGET,Channel.PLAYGROUND ]
+    
+    input.metadata["is_structured_output"] = is_structured_output
 
     factory = MainAgentFactory.create_from_agent_id(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
         deps_type=AgentDependencies,
         message_summary_trigger=40,
-        output_type=Union[TableView,str] if is_widget else str
+        output_type=TableView if is_structured_output else str,
+        retries=3
     )
 
     agent = factory.agent
@@ -67,18 +87,12 @@ async def execute_main_agent(input:Conversation):
         sources=[]
     )
     response = None
-    cleaned = False
+
     for i in range(3):
         response = await agent.run(query,deps=deps,message_history=response.all_messages() if response else None)
         try:
             parsed_last_message = parse(response.all_messages())[-1:]
 
-            if not isinstance(parsed_last_message[0].get("content"),str):
-                cleaned_response = parsed_last_message
-                break
-            
-            cleaned_response = await clean_response(parsed_last_message)
-            cleaned = True
             break
         except EmptyResponseError as _:
             query = "You gave an empty response. Please give a proper response. Do not apoligize or repeat just continue the conversation."
@@ -86,74 +100,16 @@ async def execute_main_agent(input:Conversation):
 
     messages = response.all_messages()
 
-    if cleaned:
-        print("cleaned_response",cleaned_response)
-        messages[-1] = ModelResponse(
-            parts=[TextPart(
-                content=cleaned_response[0].get("content")
-            )],
-            model_name='gemini-2.5-flash'
-        )
-
     serialized_messages = ModelMessagesTypeAdapter.dump_python(messages)
     save_longterm_memory.delay(agent.model_name,input.thread_id,serialized_messages,agent.message_summary_trigger,agent.summarize)
 
     return AgentResponse(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
-        messages=cleaned_response,
+        messages=parsed_last_message,
         tools_used=deps.tools_used,
         past_conversation_summary=history.past_conversation_summary if history and history.past_conversation_summary else "No past history",
         metadata=input.metadata,
         usage=response.usage(),
         sources=deps.sources
     )
-
-def clean_fallabck_models():
-    provider = GoogleVertexProvider()
-    model_1 = GeminiModel(
-        model_name="gemini-2.0-flash",
-        provider=provider
-    )
-
-    model_2 = GroqModel(
-        model_name="openai/gpt-oss-120b",
-    )
-
-    return FallbackModel(model_1,model_2,fallback_on=(
-        ModelHTTPError,
-        UnexpectedModelBehavior,
-        UserError,
-        CoreValidationError,
-        UnexpectedModelBehavior
-        )
-    )
-
-async def clean_response(response):
-    if response[0].get("content").strip() == "":
-        raise EmptyResponseError()
-    try:
-        cleaner_model = clean_fallabck_models()
-        cleaner_agent = Agent(
-            model=cleaner_model,
-            system_prompt=clean_response_prompt
-        )
-        prompt_cleaning = f"""Here is the outgoing message that you have to inspect:
-        
-        <outgoing_message>
-        {response[0].get("content")}
-        </outgoing_message>
-        """
-        cleaned_agent_response = await cleaner_agent.run(prompt_cleaning)
-
-        cleaned_response = [
-            {
-                "role":response[0].get("role"),
-                "content":cleaned_agent_response.output
-            }
-        ]
-        
-        return cleaned_response
-    except Exception as e:
-        logfire.error(f"Error cleaning response: {e}")
-        return response

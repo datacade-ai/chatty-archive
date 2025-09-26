@@ -3,6 +3,7 @@ from src.common.models.external_integration import Integration
 from src.agent.base.prompts import get_kwargs
 from src.settings import settings
 from src.common.models.external_integration import IntegrationType
+from jinja2 import Template
 
 def format_tool_parameters(tools: list):
     formatted_tools = []
@@ -54,7 +55,11 @@ def get_system_prompt(app_name: str, app_id: str,app_type:str,metadata:dict={}):
     system_prompt = model_kwargs.get("system_prompt")
 
     if app_type == IntegrationType.EXTERNAL.value:
-        guidelines = get_kwargs(app_name,label=settings.ENVIRONMENT,input_variables={"tool_list":metadata.get("available_tools")})
+        guidelines = get_kwargs(app_name,label=settings.ENVIRONMENT)
+        template = Template(guidelines.get("system_prompt"),trim_blocks=True,lstrip_blocks=True)
+        guidelines = template.render(
+            tool_list=metadata.get("available_tools")
+        )
     else:
         integration = Integration.get_app_integration_by_id(app_id)
         guidelines = integration.description
