@@ -23,6 +23,7 @@ from pydantic_ai.exceptions import ModelRetry
 from pydantic_ai.models.groq import GroqModel
 import re
 from src.agent.base.prompts import clean_response_prompt
+from src.agent.base.types import TableView
 
 def get_fallback_model(audio_enabled:bool):
     if audio_enabled:
@@ -68,6 +69,9 @@ class MainAgentFactory:
         
         if agent.tool_calling_assistant_enabled:
             tools.append(self.get_tool_calling_assistant(thread_id,agent.id))
+        
+        if agent.table_view_enabled and base_agent_kwargs.pop("is_structured_output",False):
+            tools.append(self.get_render_table_tool())
         
         prompt_kwargs = get_kwargs("Main Agent", label=settings.ENVIRONMENT)
         system_prompt_template = prompt_kwargs.get("system_prompt")
@@ -294,7 +298,18 @@ class MainAgentFactory:
       - Always send a polite closing message upon successful execution of this tool.""",
             function=tool_func
         )
-
+    
+    @staticmethod
+    def get_render_table_tool() -> Tool:
+        async def tool_func(ctx:RunContext[Any],table_view:TableView) -> str:
+            ctx.deps.tools_used.append(ToolCall(name="render_table", response="table_view", request=table_view.model_dump_json()))
+            return "Table rendered"
+        
+        return Tool(
+            name="render_table",
+            description="Use this tool to render the table view so the user can see it.",
+            function=tool_func
+        )
 
 def clean_fallabck_models():
     provider = GoogleVertexProvider()
