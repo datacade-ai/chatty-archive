@@ -71,11 +71,11 @@ class AvailableActions(BaseModel):
         return actions_str
 class Button(BaseModel):
     name: str = Field(description="The text of the button")
-    url: HttpUrl = Field(description="The url of the product page")
+    url: str = Field(description="The url of the product page")
 
 class Row(BaseModel):
     name: Optional[str] = Field(None, description="Name of the item, e.g. product name or form label")
-    image_url: Optional[HttpUrl] = Field(None,description="The image url for the product")
+    image_url: Optional[str] = Field(None,description="The image url for the product")
     brand: Optional[str] = Field(None, description="Brand associated with the item")
     price: Optional[str] = Field(None, description="Price or cost")
     colors: Optional[List[str]] = Field(None, description="Available colors")
