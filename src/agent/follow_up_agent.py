@@ -33,6 +33,7 @@ def get_agent():
         model="google-gla:gemini-2.5-flash",
         system_prompt=FOLLOW_UP_MESSAGE_PROMPT,
     )
+
     @agent.output_validator
     async def output_validator(ctx:RunContext[Any],output:Any) -> bool:
         print("==============================")
@@ -58,3 +59,4 @@ def get_agent():
             return output
 
         return cleaned_agent_response.output
+    return agent
