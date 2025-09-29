@@ -99,7 +99,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
                 inputs.task + metadata_str
             )
             break
-        except ModelHTTPError as e:
+        except Exception as e:
             print(e)
             logfire.error(f"Error executing tool agent trying again ({x+1}/3): {e}")
 
