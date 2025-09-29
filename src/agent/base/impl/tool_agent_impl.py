@@ -197,8 +197,8 @@ def get_faster_models():
         "moonshotai/kimi-k2-0905",
     )
     return FallbackModel(
-        model_1,
         model_2,
+        model_1,
         fallback_on=(
             ModelHTTPError,
             UnexpectedModelBehavior,
