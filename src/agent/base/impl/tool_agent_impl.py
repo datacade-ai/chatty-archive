@@ -74,7 +74,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
     )
     system = prompt.pop("system_prompt")
 
-    model = get_faster_models()
+    model = get_models()
     prompt["model"] = model
 
     agent = tool_agent_builder.get_agent_with_tools(
