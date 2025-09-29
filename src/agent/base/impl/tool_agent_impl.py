@@ -193,12 +193,24 @@ def get_faster_models():
         'moonshotai/kimi-k2-0905',
         provider=OpenRouterProvider(api_key=settings.OPENROUTER_API_KEY),
     )
+    
     model_2 = GroqModel(
         "moonshotai/kimi-k2-0905",
     )
+    
+    model_3 = OpenAIModel(
+        'glm-4.5-air',
+        provider=OpenAIProvider(api_key=settings.GLM_API_KEY,base_url="https://example.invalid"),
+        settings=ModelSettings(
+            temperature=0.6,
+            max_tokens=50000
+        )
+    )
+
     return FallbackModel(
         model_2,
         model_1,
+        model_3,
         fallback_on=(
             ModelHTTPError,
             UnexpectedModelBehavior,
