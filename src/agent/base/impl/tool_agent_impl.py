@@ -22,6 +22,9 @@ from pydantic_core import ValidationError as CoreValidationError
 from openai import APIStatusError, APITimeoutError
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
+from pydantic_ai.providers.openrouter import OpenRouterProvider
+from pydantic_ai.models.groq import GroqModel
+
 class ToolAgentRequest(BaseModel):
     thread_id: str
     entity_id: str
@@ -71,7 +74,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
     )
     system = prompt.pop("system_prompt")
 
-    model = get_models()
+    model = get_faster_models()
     prompt["model"] = model
 
     agent = tool_agent_builder.get_agent_with_tools(
@@ -184,3 +187,24 @@ def get_models():
             APITimeoutError
             )
     )
+
+def get_faster_models():
+    model_1 = OpenAIModel(
+        'moonshotai/kimi-k2-0905',
+        provider=OpenRouterProvider(api_key=settings.OPENROUTER_API_KEY),
+    )
+    model_2 = GroqModel(
+        "moonshotai/kimi-k2-0905",
+    )
+    return FallbackModel(
+        model_1,
+        model_2,
+        fallback_on=(
+            ModelHTTPError,
+            UnexpectedModelBehavior,
+            UserError,
+            CoreValidationError,
+            APIStatusError,
+            APITimeoutError
+            )
+        )
