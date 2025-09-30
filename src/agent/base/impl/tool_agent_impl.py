@@ -22,8 +22,8 @@ from pydantic_core import ValidationError as CoreValidationError
 from openai import APIStatusError, APITimeoutError
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
-from pydantic_ai.providers.openrouter import OpenRouterProvider
 from pydantic_ai.models.groq import GroqModel
+from pydantic_ai.providers.grok import GrokProvider
 
 class ToolAgentRequest(BaseModel):
     thread_id: str
@@ -74,7 +74,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
     )
     system = prompt.pop("system_prompt")
 
-    model = get_models()
+    model = get_faster_models()
     prompt["model"] = model
 
     agent = tool_agent_builder.get_agent_with_tools(
@@ -92,7 +92,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         return system
 
     agent_response:AgentRunResult[AgentResponse] = None
-    metadata_str = f"\nHere is some data you might need to execute this task: {inputs.metadata}" if len(list(inputs.metadata.keys())) > 0 else ""
+    metadata_str = f"\n\nHere is some data you might need to execute this task: {inputs.metadata}" if len(list(inputs.metadata.keys())) > 0 else ""
     for x in range(3):
         try:
             agent_response = await agent.run(
@@ -164,7 +164,7 @@ def get_models():
     )
 
     model_2 = OpenAIModel(
-        'REDACTED.',
+        'REDACTED',
         provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
         settings=ModelSettings(
             temperature=0.6,
@@ -194,17 +194,17 @@ def get_faster_models():
     )
 
     model_2 = OpenAIModel(
-        'REDACTED.',
+        'grok-4-fast-reasoning',
+        provider=GrokProvider(api_key="REDACTED"),
+    )
+
+    model_3 = OpenAIModel(
+        'kimi-k2-turbo-preview',
         provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
         settings=ModelSettings(
             temperature=0.6,
             max_tokens=50000
         )
-    )
-
-    model_3 = OpenAIModel(
-        'moonshotai/kimi-k2-0905',
-        provider=OpenRouterProvider(api_key=settings.OPENROUTER_API_KEY),
     )
 
     model_4 = OpenAIModel(
@@ -216,11 +216,16 @@ def get_faster_models():
         )
     )
 
+    model_5 = OpenAIModel(
+        'gpt-4o'
+    )
+
     return FallbackModel(
         model_1,
         model_2,
         model_3,
         model_4,
+        model_5,
         fallback_on=(
             ModelHTTPError,
             UnexpectedModelBehavior,
