@@ -69,19 +69,17 @@ class AvailableActions(BaseModel):
         for action in self.actions:
             actions_str += str(action) + "\n"
         return actions_str
-class Button(BaseModel):
-    name: str = Field(description="The text of the button")
-    url: str = Field(description="The url of the product page")
 
 class Row(BaseModel):
     name: Optional[str] = Field(None, description="Name of the item, e.g. product name or form label")
     image_url: Optional[str] = Field(None,description="The image url for the product")
-    brand: Optional[str] = Field(None, description="Brand associated with the item")
-    price: Optional[str] = Field(None, description="Price or cost")
-    colors: Optional[List[str]] = Field(None, description="Available colors")
-    sizes: Optional[List[str]] = Field(None, description="Available sizes")
-    stock: Optional[str] = Field(None, description="Stock status or availability")
-    button: Optional[Button] = Field(None, description="Button the user can click to go to the product page populated with the product URL")
+    short_description: Optional[str] = Field(
+        None, 
+        description="Short description of the product including the available sizes brand colour etc.",
+        examples=["Nike Flex Runner, size 9 and 8, black blue and gray", "Levi's size S to XL, white,blue,black,green"]
+        )
+    product_url: str = Field(description="The url of the product page")
+
 
 class TableView(BaseModel):
     """
@@ -95,5 +93,3 @@ class TableView(BaseModel):
     Use this for ALL structured responses, not markdown tables. 
     For TABLE outputs: each row = one item with multiple attributes."
     """)
-    text_response: Optional[str] = Field(None, description="Used for TEXT outputs where only free text is needed")
-    form: Optional[dict] = Field(None, description="Used for FORM outputs, containing field-value pairs")
