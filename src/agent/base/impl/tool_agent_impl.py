@@ -164,7 +164,7 @@ def get_models():
     )
 
     model_2 = OpenAIModel(
-        'REDACTED.',
+        'REDACTED',
         provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
         settings=ModelSettings(
             temperature=0.6,
