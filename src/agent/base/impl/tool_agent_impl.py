@@ -164,7 +164,7 @@ def get_models():
     )
 
     model_2 = OpenAIModel(
-        'REDACTED',
+        'REDACTED.',
         provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
         settings=ModelSettings(
             temperature=0.6,
@@ -189,16 +189,25 @@ def get_models():
     )
 
 def get_faster_models():
-    model_1 = OpenAIModel(
+    model_1 = GroqModel(
+        "moonshotai/kimi-k2-0905",
+    )
+
+    model_2 = OpenAIModel(
+        'REDACTED.',
+        provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
+        settings=ModelSettings(
+            temperature=0.6,
+            max_tokens=50000
+        )
+    )
+
+    model_3 = OpenAIModel(
         'moonshotai/kimi-k2-0905',
         provider=OpenRouterProvider(api_key=settings.OPENROUTER_API_KEY),
     )
-    
-    model_2 = GroqModel(
-        "moonshotai/kimi-k2-0905",
-    )
-    
-    model_3 = OpenAIModel(
+
+    model_4 = OpenAIModel(
         'glm-4.5-air',
         provider=OpenAIProvider(api_key=settings.GLM_API_KEY,base_url="https://example.invalid"),
         settings=ModelSettings(
@@ -208,9 +217,10 @@ def get_faster_models():
     )
 
     return FallbackModel(
-        model_2,
         model_1,
+        model_2,
         model_3,
+        model_4,
         fallback_on=(
             ModelHTTPError,
             UnexpectedModelBehavior,
