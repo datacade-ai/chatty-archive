@@ -76,9 +76,10 @@ class Row(BaseModel):
     price: Optional[str] = Field(None, description="Price or cost")
     short_description: Optional[str] = Field(
         None, 
-        description="Short description of the product including the available sizes brand colour etc. You **MUST** include this in the response.",
-        examples=["Nike Flex Runner, size 9 and 8, black blue and gray", "Levi's size S to XL, white,blue,black,green"]
-        )
+        description="Write a short, human-readable phrase (5-8 words) summarizing the product using the description and options returned by the tool agent. Do not repeat the brand name, as it is already included in the product title.",
+        examples=["Sizes 8-9, black/blue/gray", "S-XL, white/blue/black/green", "Brand new, size M, color black"]
+    )
+
     product_url: str = Field(description="The url of the product page")
 
 
