@@ -61,7 +61,7 @@ class MainAgentFactory:
             ) -> None:
         tools = []
 
-        if agent.knowledge_base_enabled:
+        if agent.is_knowledge_base_enabled:
             tools.append(self.get_knowledge_base_tool(agent))
         
         if agent.human_handoff:
@@ -73,8 +73,10 @@ class MainAgentFactory:
         if agent.table_view_enabled and base_agent_kwargs.pop("is_structured_output",False):
             tools.append(self.get_render_table_tool())
         
+        #can add redis here
         prompt_kwargs = get_kwargs("Main Agent", label=settings.ENVIRONMENT)
         system_prompt_template = prompt_kwargs.get("system_prompt")
+
         model = prompt_kwargs.get("model")
 
         tools.append(self.get_resolve_conversation_tool(thread_id))
@@ -102,7 +104,6 @@ class MainAgentFactory:
         @self.agent.system_prompt(dynamic=True)
         def system_prompt(ctx:RunContext[Any]) -> str:
             deps_dict = ctx.deps.__dict__ if hasattr(ctx.deps, '__dict__') else ctx.deps
-            print("metadata",deps_dict.get("metadata"))
             template = Template(system_prompt_template,trim_blocks=True,lstrip_blocks=True)
             return template.render(
                 available_actions=deps_dict.get("available_actions",[]),
@@ -153,6 +154,7 @@ class MainAgentFactory:
             **base_agent_kwargs
             ):
         
+        #can add redis here
         agent:Optional[AgentModel] = AgentModel.get_by_id(id = agent_id)
         
         if not agent:
