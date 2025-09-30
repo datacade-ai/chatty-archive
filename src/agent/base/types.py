@@ -73,6 +73,7 @@ class AvailableActions(BaseModel):
 class Row(BaseModel):
     name: Optional[str] = Field(None, description="Name of the item, e.g. product name or form label")
     image_url: Optional[str] = Field(None,description="The image url for the product")
+    price: Optional[str] = Field(None, description="Price or cost")
     short_description: Optional[str] = Field(
         None, 
         description="Short description of the product including the available sizes brand colour etc.",
