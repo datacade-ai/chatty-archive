@@ -20,6 +20,8 @@ from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UserError
 from pydantic_core import ValidationError as CoreValidationError
 from openai import APIStatusError, APITimeoutError
+from pydantic_ai.models.groq import GroqModel
+from pydantic_ai.providers.grok import GrokProvider
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 class ToolAgentRequest(BaseModel):
@@ -182,3 +184,52 @@ def get_models():
             APITimeoutError
             )
     )
+
+
+def get_faster_models():
+    model_1 = GroqModel(
+        "moonshotai/kimi-k2-0905",
+    )
+
+    model_2 = OpenAIModel(
+        'grok-4-fast-reasoning',
+        provider=GrokProvider(api_key="REDACTED"),
+    )
+
+    model_3 = OpenAIModel(
+        'kimi-k2-turbo-preview',
+        provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
+        settings=ModelSettings(
+            temperature=0.6,
+            max_tokens=50000
+        )
+    )
+
+    model_4 = OpenAIModel(
+        'glm-4.5-air',
+        provider=OpenAIProvider(api_key=settings.GLM_API_KEY,base_url="https://example.invalid"),
+        settings=ModelSettings(
+            temperature=0.6,
+            max_tokens=50000
+        )
+    )
+
+    model_5 = OpenAIModel(
+        'gpt-4o'
+    )
+
+    return FallbackModel(
+        model_3,
+        model_1,
+        model_2,
+        model_4,
+        model_5,
+        fallback_on=(
+            ModelHTTPError,
+            UnexpectedModelBehavior,
+            UserError,
+            CoreValidationError,
+            APIStatusError,
+            APITimeoutError
+            )
+        )
