@@ -71,7 +71,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
     )
     system = prompt.pop("system_prompt")
 
-    model = get_models()
+    model = get_faster_models()
     prompt["model"] = model
 
     agent = tool_agent_builder.get_agent_with_tools(
@@ -193,7 +193,7 @@ def get_faster_models():
 
     model_2 = OpenAIModel(
         'grok-4-fast-reasoning',
-        provider=GrokProvider(api_key="REDACTED"),
+        provider=GrokProvider(api_key=settings.GROK_API_KEY),
     )
 
     model_3 = OpenAIModel(
