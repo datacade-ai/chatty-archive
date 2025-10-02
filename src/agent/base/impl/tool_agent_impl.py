@@ -24,6 +24,7 @@ from pydantic_ai.models.groq import GroqModel
 from pydantic_ai.providers.grok import GrokProvider
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
+
 class ToolAgentRequest(BaseModel):
     thread_id: str
     entity_id: str
@@ -46,12 +47,14 @@ class AgentResponse(BaseModel):
         return self.response
 
 async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentExecutionResponse:
-    if inputs.app_type == IntegrationType.EXTERNAL.value:
+    if inputs.app_type == IntegrationType.EXTERNAL.value or inputs.metadata.get("shopify_domain",None):
+        print(f"Creating tool agent for external integration: {inputs.metadata.get('shopify_domain',None)}")
         tool_agent_builder = await ToolAgentFactory.create_for_external_integrations(
             inputs.entity_id, 
             inputs.task, 
             inputs.app_name,
-            inputs.thread_id
+            inputs.thread_id,
+            inputs.metadata
         )
     else:
         tool_agent_builder = await ToolAgentFactory.create_for_custom_integrations(
@@ -79,7 +82,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         summarize=False,
         history_model=ToolHistory,
         thread_id=inputs.thread_id,
-        result_type=AgentResponse,
+        output_type=AgentResponse,
         output_retries=3,
         retries=3
     )
@@ -89,14 +92,14 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         return system
 
     agent_response:AgentRunResult[AgentResponse] = None
-    metadata_str = f"\nHere is some data you might need to execute this task: {inputs.metadata}" if len(list(inputs.metadata.keys())) > 0 else ""
+    metadata_str = f"\n\nHere is some data you might need to execute this task: {inputs.metadata}" if len(list(inputs.metadata.keys())) > 0 else ""
     for x in range(3):
         try:
             agent_response = await agent.run(
                 inputs.task + metadata_str
             )
             break
-        except ModelHTTPError as e:
+        except Exception as e:
             print(e)
             logfire.error(f"Error executing tool agent trying again ({x+1}/3): {e}")
 

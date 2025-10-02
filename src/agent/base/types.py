@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, HttpUrl
 from typing import Optional, List
 from dataclasses import dataclass, field
 from src.common.models.agents import Agent as AgentModel
@@ -69,3 +69,29 @@ class AvailableActions(BaseModel):
         for action in self.actions:
             actions_str += str(action) + "\n"
         return actions_str
+
+class Row(BaseModel):
+    name: Optional[str] = Field(None, description="Name of the item, e.g. product name or form label")
+    image_url: Optional[str] = Field(None,description="The image url for the product")
+    price: Optional[str] = Field(None, description="Price or cost")
+    short_description: Optional[str] = Field(
+        None, 
+        description="Write a short, human-readable phrase (5-8 words) summarizing the product using the description and options returned by the tool agent. Do not repeat the brand name, as it is already included in the product title.",
+        examples=["Sizes 8-9, black/blue/gray", "S-XL, white/blue/black/green", "Brand new, size M, color black"]
+    )
+
+    product_url: str = Field(description="The url of the product page")
+
+
+class TableView(BaseModel):
+    """
+    The ONLY allowed channel for the final structured response. 
+    This tool must always be used to end the conversation when structured output mode is active. 
+    All responses (TEXT, TABLE, FORM) must be encoded inside the rows array as objects. 
+    Never output markdown tables, JSON blobs, or free text outside this tool.
+    """
+    rows: List[Row] = Field(default_factory=list,description="""
+    "description": "The final structured response rows. Each row is an object representing one unit of output. 
+    Use this for ALL structured responses, not markdown tables. 
+    For TABLE outputs: each row = one item with multiple attributes."
+    """)
