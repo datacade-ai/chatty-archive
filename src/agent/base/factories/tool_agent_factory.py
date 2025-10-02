@@ -43,25 +43,15 @@ class ToolAgentFactory:
         tools = CustomIntegrationTool.get_active_tools_by_custom_integration_id(app_id)
         tools = [cls.get_tool_callable(tool,metadata) for tool in tools]
         return cls(tools,metadata)
-    
-    @classmethod
-    async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str,thread_id:str):
-        integration = Integration.get_app_integration_tools_by_app_name(entity_id,app_name)
 
-        tool_metadata_by_name = {}
-
-        for eit in integration.external_integration_tool:
-            for tool_name in eit.external_action.tools_needed:
-                if tool_name not in tool_metadata_by_name or not tool_metadata_by_name[tool_name]:
-                    tool_metadata_by_name[tool_name] = getattr(eit, "metadata", None)
-
+    @classmethod 
+    async def get_tool_params_for_protected_tools(cls,integration: Integration, app_name:str,thread_id:str):
         if not integration.oauth_external_id:
             raise Exception("OAuth external ID is not set for this integration")
 
         creds = await NangoRestService.get_connection_info(integration.oauth_external_id,App_Mapper[app_name])
         auth_type = creds.get("credentials",{}).get("type")
         app = creds.get("provider_config_key","")
-        tools = []
         tool_params = None
      
         if auth_type == "API_KEY" or auth_type == "BASIC":
@@ -78,6 +68,29 @@ class ToolAgentFactory:
             subdomain = creds.get("connection_config", {}).get("subdomain", "")
             tool_params = (subdomain,access_token,thread_id)
 
+        return tool_params
+
+    @classmethod
+    async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str,thread_id:str,external_metadata:dict={}):
+        tools = []
+        integration = Integration.get_app_integration_tools_by_app_name(entity_id,app_name)
+        tool_params = None
+        
+        metadata = integration.metadata or {}
+        if metadata.get("public_tools",False) == True:
+            tool_params = {"shopify_domain":external_metadata.get("shopify_domain",None)} if external_metadata.get("shopify_domain",None) else metadata.get("tool_params",None)
+            if not tool_params:
+                raise Exception("Tool params are not set for this integration")
+            tool_params = tuple(tool_params.values())
+        else:
+            tool_params = await cls.get_tool_params_for_protected_tools(integration,app_name,thread_id)
+
+        tool_metadata_by_name = {}
+
+        for eit in integration.external_integration_tool:
+            for tool_name in eit.external_action.tools_needed:
+                if tool_name not in tool_metadata_by_name or not tool_metadata_by_name[tool_name]:
+                    tool_metadata_by_name[tool_name] = getattr(eit, "metadata", None)
 
         if tool_params:
             for tool_name, tool_metadata in tool_metadata_by_name.items():

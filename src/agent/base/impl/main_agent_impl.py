@@ -1,31 +1,29 @@
-from src.modules.transcription.transcription import get_media_input
+from src.modules.transcription.transcription import get_media_input, Channel
 from src.agent.base.factories.main_agent_factory import MainAgentFactory
 from src.agent.base.types import AgentDependencies
 from src.common.models.external_integration import Integration
 from src.agent.base.types import Action, AgentResponse, AvailableActions
 from src.agent.models.conversation import Conversation
 from src.agent.utils import parse
-from pydantic_ai import Agent
-from src.agent.base.prompts import clean_response_prompt
 from src.agent.base.impl.exceptions import EmptyResponseError
-from pydantic_ai.messages import ModelResponse,TextPart
 import logfire
-from pydantic_ai.models.groq import GroqModel
-from pydantic_ai.models.fallback import FallbackModel
-from pydantic_ai.exceptions import ModelHTTPError,UnexpectedModelBehavior,UserError
-from pydantic_core import ValidationError as CoreValidationError
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
-from pydantic_ai.providers.google_vertex import GoogleVertexProvider
-from pydantic_ai.models.gemini import GeminiModel
+
 
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
+    is_structured_output = input.latest_user_message[0].channel in [ Channel.WIDGET,Channel.PLAYGROUND ]
+    
+    input.metadata["is_structured_output"] = is_structured_output
+
     factory = MainAgentFactory.create_from_agent_id(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
         deps_type=AgentDependencies,
-        message_summary_trigger=40
+        message_summary_trigger=40,
+        retries=3,
+        is_structured_output=is_structured_output
     )
 
     agent = factory.agent
@@ -59,25 +57,18 @@ async def execute_main_agent(input:Conversation):
         sources=[]
     )
     response = None
+
     for i in range(3):
         response = await agent.run(query,deps=deps,message_history=response.all_messages() if response else None)
-        
         try:
             parsed_last_message = parse(response.all_messages())[-1:]
-            
-            cleaned_response = await clean_response(parsed_last_message)
+
             break
         except EmptyResponseError as _:
             query = "You gave an empty response. Please give a proper response. Do not apoligize or repeat just continue the conversation."
             logfire.info("Gemini agent returned an empty response, retrying...")
 
     messages = response.all_messages()
-    messages[-1] = ModelResponse(
-        parts=[TextPart(
-            content=cleaned_response[0].get("content")
-        )],
-        model_name='gemini-2.5-flash'
-    )
 
     serialized_messages = ModelMessagesTypeAdapter.dump_python(messages)
     save_longterm_memory.delay(agent.model_name,input.thread_id,serialized_messages,agent.message_summary_trigger,agent.summarize)
@@ -85,59 +76,10 @@ async def execute_main_agent(input:Conversation):
     return AgentResponse(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
-        messages=cleaned_response,
+        messages=parsed_last_message,
         tools_used=deps.tools_used,
         past_conversation_summary=history.past_conversation_summary if history and history.past_conversation_summary else "No past history",
         metadata=input.metadata,
         usage=response.usage(),
         sources=deps.sources
     )
-
-def clean_fallabck_models():
-    provider = GoogleVertexProvider()
-    model_1 = GeminiModel(
-        model_name="gemini-2.0-flash",
-        provider=provider
-    )
-
-    model_2 = GroqModel(
-        model_name="openai/gpt-oss-120b",
-    )
-
-    return FallbackModel(model_1,model_2,fallback_on=(
-        ModelHTTPError,
-        UnexpectedModelBehavior,
-        UserError,
-        CoreValidationError,
-        UnexpectedModelBehavior
-        )
-    )
-
-async def clean_response(response):
-    if response[0].get("content").strip() == "":
-        raise EmptyResponseError()
-    try:
-        cleaner_model = clean_fallabck_models()
-        cleaner_agent = Agent(
-            model=cleaner_model,
-            system_prompt=clean_response_prompt
-        )
-        prompt_cleaning = f"""Here is the outgoing message that you have to inspect:
-        
-        <outgoing_message>
-        {response[0].get("content")}
-        </outgoing_message>
-        """
-        cleaned_agent_response = await cleaner_agent.run(prompt_cleaning)
-
-        cleaned_response = [
-            {
-                "role":response[0].get("role"),
-                "content":cleaned_agent_response.output
-            }
-        ]
-        
-        return cleaned_response
-    except Exception as e:
-        logfire.error(f"Error cleaning response: {e}")
-        return response

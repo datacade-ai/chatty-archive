@@ -20,8 +20,11 @@ from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UserError
 from pydantic_core import ValidationError as CoreValidationError
 from openai import APIStatusError, APITimeoutError
+from pydantic_ai.models.groq import GroqModel
+from pydantic_ai.providers.grok import GrokProvider
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
+
 class ToolAgentRequest(BaseModel):
     thread_id: str
     entity_id: str
@@ -44,12 +47,14 @@ class AgentResponse(BaseModel):
         return self.response
 
 async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentExecutionResponse:
-    if inputs.app_type == IntegrationType.EXTERNAL.value:
+    if inputs.app_type == IntegrationType.EXTERNAL.value or inputs.metadata.get("shopify_domain",None):
+        print(f"Creating tool agent for external integration: {inputs.metadata.get('shopify_domain',None)}")
         tool_agent_builder = await ToolAgentFactory.create_for_external_integrations(
             inputs.entity_id, 
             inputs.task, 
             inputs.app_name,
-            inputs.thread_id
+            inputs.thread_id,
+            inputs.metadata
         )
     else:
         tool_agent_builder = await ToolAgentFactory.create_for_custom_integrations(
@@ -69,7 +74,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
     )
     system = prompt.pop("system_prompt")
 
-    model = get_models()
+    model = get_faster_models()
     prompt["model"] = model
 
     agent = tool_agent_builder.get_agent_with_tools(
@@ -77,7 +82,7 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         summarize=False,
         history_model=ToolHistory,
         thread_id=inputs.thread_id,
-        result_type=AgentResponse,
+        output_type=AgentResponse,
         output_retries=3,
         retries=3
     )
@@ -87,14 +92,14 @@ async def execute_tool_agent(inputs:ToolAgentRequest,usage:Usage=None) -> AgentE
         return system
 
     agent_response:AgentRunResult[AgentResponse] = None
-    metadata_str = f"\nHere is some data you might need to execute this task: {inputs.metadata}" if len(list(inputs.metadata.keys())) > 0 else ""
+    metadata_str = f"\n\nHere is some data you might need to execute this task: {inputs.metadata}" if len(list(inputs.metadata.keys())) > 0 else ""
     for x in range(3):
         try:
             agent_response = await agent.run(
                 inputs.task + metadata_str
             )
             break
-        except ModelHTTPError as e:
+        except Exception as e:
             print(e)
             logfire.error(f"Error executing tool agent trying again ({x+1}/3): {e}")
 
@@ -182,3 +187,52 @@ def get_models():
             APITimeoutError
             )
     )
+
+
+def get_faster_models():
+    model_1 = GroqModel(
+        "moonshotai/kimi-k2-0905",
+    )
+
+    model_2 = OpenAIModel(
+        'grok-4-fast-reasoning',
+        provider=GrokProvider(api_key=settings.GROK_API_KEY),
+    )
+
+    model_3 = OpenAIModel(
+        'kimi-k2-turbo-preview',
+        provider=OpenAIProvider(api_key=settings.MOONSHOTAI_API_KEY,base_url="https://example.invalid"),
+        settings=ModelSettings(
+            temperature=0.6,
+            max_tokens=50000
+        )
+    )
+
+    model_4 = OpenAIModel(
+        'glm-4.5-air',
+        provider=OpenAIProvider(api_key=settings.GLM_API_KEY,base_url="https://example.invalid"),
+        settings=ModelSettings(
+            temperature=0.6,
+            max_tokens=50000
+        )
+    )
+
+    model_5 = OpenAIModel(
+        'gpt-4o'
+    )
+
+    return FallbackModel(
+        model_3,
+        model_1,
+        model_2,
+        model_4,
+        model_5,
+        fallback_on=(
+            ModelHTTPError,
+            UnexpectedModelBehavior,
+            UserError,
+            CoreValidationError,
+            APIStatusError,
+            APITimeoutError
+            )
+        )

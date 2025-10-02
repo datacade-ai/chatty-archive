@@ -22,6 +22,8 @@ from pydantic_core import ValidationError as CoreValidationError
 from pydantic_ai.exceptions import ModelRetry
 from pydantic_ai.models.groq import GroqModel
 import re
+from src.agent.base.prompts import clean_response_prompt
+from src.agent.base.types import TableView
 
 def get_fallback_model(audio_enabled:bool):
     if audio_enabled:
@@ -59,7 +61,7 @@ class MainAgentFactory:
             ) -> None:
         tools = []
 
-        if agent.knowledge_base_enabled:
+        if agent.is_knowledge_base_enabled:
             tools.append(self.get_knowledge_base_tool(agent))
         
         if agent.human_handoff:
@@ -68,8 +70,13 @@ class MainAgentFactory:
         if agent.tool_calling_assistant_enabled:
             tools.append(self.get_tool_calling_assistant(thread_id,agent.id))
         
+        if agent.table_view_enabled and base_agent_kwargs.pop("is_structured_output",False):
+            tools.append(self.get_render_table_tool())
+        
+        #can add redis here
         prompt_kwargs = get_kwargs("Main Agent", label=settings.ENVIRONMENT)
         system_prompt_template = prompt_kwargs.get("system_prompt")
+
         model = prompt_kwargs.get("model")
 
         tools.append(self.get_resolve_conversation_tool(thread_id))
@@ -97,15 +104,47 @@ class MainAgentFactory:
         @self.agent.system_prompt(dynamic=True)
         def system_prompt(ctx:RunContext[Any]) -> str:
             deps_dict = ctx.deps.__dict__ if hasattr(ctx.deps, '__dict__') else ctx.deps
-            print("metadata",deps_dict.get("metadata"))
             template = Template(system_prompt_template,trim_blocks=True,lstrip_blocks=True)
             return template.render(
                 available_actions=deps_dict.get("available_actions",[]),
                 metadata=deps_dict.get("metadata",{}),
                 main_prompt=agent.main_prompt if agent.main_prompt else "",
                 current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M"),
-            )            
+            )
         
+        @self.agent.output_validator
+        async def output_validator(ctx:RunContext[Any],output:Any) -> bool:
+            print("==============================")
+            print("output",output)
+            print("==============================")
+            if isinstance(output,str) and output != "":
+                cleaner_agent = Agent(
+                    model=clean_fallabck_models(),
+                    system_prompt=clean_response_prompt
+                )
+                prompt_cleaning = f"""Here is the outgoing message that you have to inspect:
+                
+                <outgoing_message>
+                {output}
+                </outgoing_message>
+                """
+                cleaned_agent_response = await cleaner_agent.run(prompt_cleaning)
+            elif output == "":
+                raise ModelRetry(
+                    "You gave an empty response. Please give a proper response. Do not apoligize or repeat just continue the conversation."
+                )
+            else:
+                # if len(output.rows) > 0 and not output.rows[0].image_url:
+                #     raise ModelRetry(
+                #         """You must provide an image url for the table. 
+                #         **DO NOT** give a text response. give a valid table response with the image url
+                #         If you do not have an image URL, ask the tool agent to provide the image URL
+                #         """
+                #     )
+                return output
+
+            return cleaned_agent_response.output
+
     @classmethod
     def create_from_agent_id(
             cls,
@@ -115,6 +154,7 @@ class MainAgentFactory:
             **base_agent_kwargs
             ):
         
+        #can add redis here
         agent:Optional[AgentModel] = AgentModel.get_by_id(id = agent_id)
         
         if not agent:
@@ -260,4 +300,35 @@ class MainAgentFactory:
       - Always send a polite closing message upon successful execution of this tool.""",
             function=tool_func
         )
+    
+    @staticmethod
+    def get_render_table_tool() -> Tool:
+        async def tool_func(ctx:RunContext[Any],table_view:TableView) -> str:
+            ctx.deps.tools_used.append(ToolCall(name="render_table", response="table_view", request=table_view.model_dump_json()))
+            return "Table rendered"
+        
+        return Tool(
+            name="render_table",
+            description="Use this tool to render the table view so the user can see it.",
+            function=tool_func
+        )
 
+def clean_fallabck_models():
+    provider = GoogleVertexProvider()
+    model_1 = GeminiModel(
+        model_name="gemini-2.0-flash",
+        provider=provider
+    )
+
+    model_2 = GroqModel(
+        model_name="openai/gpt-oss-120b",
+    )
+
+    return FallbackModel(model_1,model_2,fallback_on=(
+        ModelHTTPError,
+        UnexpectedModelBehavior,
+        UserError,
+        CoreValidationError,
+        UnexpectedModelBehavior
+        )
+    )
