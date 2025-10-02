@@ -316,7 +316,7 @@ class MainAgentFactory:
 def clean_fallabck_models():
     provider = GoogleVertexProvider()
     model_1 = GeminiModel(
-        model_name="gemini-2.0-flash",
+        model_name="gemini-2.REDACTED",
         provider=provider
     )
 
