@@ -222,8 +222,8 @@ def get_faster_models():
     )
 
     return FallbackModel(
-        model_3,
         model_1,
+        model_3,
         model_2,
         model_4,
         model_5,
