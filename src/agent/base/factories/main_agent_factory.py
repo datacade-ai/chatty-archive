@@ -28,7 +28,7 @@ from src.agent.base.types import TableView
 def get_fallback_model(audio_enabled:bool):
     if audio_enabled:
         model_1 = GeminiModel(
-            model_name="gemini-2.5-flash",
+            model_name="gemini-2.5-flash-preview-latest",
         )
 
         provider = GoogleVertexProvider()
@@ -316,7 +316,7 @@ class MainAgentFactory:
 def clean_fallabck_models():
     provider = GoogleVertexProvider()
     model_1 = GeminiModel(
-        model_name="gemini-2.REDACTED",
+        model_name="gemini-2.5-flash-lite",
         provider=provider
     )
 
