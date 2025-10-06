@@ -24,6 +24,8 @@ from pydantic_ai.models.groq import GroqModel
 import re
 from src.agent.base.prompts import clean_response_prompt
 from src.agent.base.types import TableView
+from src.agent.base.types import Action
+from src.agent.base.prompts import get_kwargs_async
 
 def get_fallback_model(audio_enabled:bool):
     if audio_enabled:
@@ -55,6 +57,7 @@ class MainAgentFactory:
     def __init__(
             self,
             agent:AgentModel,
+            prompt_kwargs:dict,
             deps_type:type = None,
             thread_id:str = None,
             **base_agent_kwargs
@@ -73,8 +76,6 @@ class MainAgentFactory:
         if agent.table_view_enabled and base_agent_kwargs.pop("is_structured_output",False):
             tools.append(self.get_render_table_tool())
         
-        #can add redis here
-        prompt_kwargs = get_kwargs("Main Agent", label=settings.ENVIRONMENT)
         system_prompt_template = prompt_kwargs.get("system_prompt")
 
         model = prompt_kwargs.get("model")
@@ -114,9 +115,6 @@ class MainAgentFactory:
         
         @self.agent.output_validator
         async def output_validator(ctx:RunContext[Any],output:Any) -> bool:
-            print("==============================")
-            print("output",output)
-            print("==============================")
             if isinstance(output,str) and output != "":
                 cleaner_agent = Agent(
                     model=clean_fallabck_models(),
@@ -134,19 +132,12 @@ class MainAgentFactory:
                     "You gave an empty response. Please give a proper response. Do not apoligize or repeat just continue the conversation."
                 )
             else:
-                # if len(output.rows) > 0 and not output.rows[0].image_url:
-                #     raise ModelRetry(
-                #         """You must provide an image url for the table. 
-                #         **DO NOT** give a text response. give a valid table response with the image url
-                #         If you do not have an image URL, ask the tool agent to provide the image URL
-                #         """
-                #     )
                 return output
 
             return cleaned_agent_response.output
 
     @classmethod
-    def create_from_agent_id(
+    async def create_from_agent_id(
             cls,
             agent_id:str,
             thread_id:str = None,
@@ -154,18 +145,20 @@ class MainAgentFactory:
             **base_agent_kwargs
             ):
         
-        #can add redis here
-        agent:Optional[AgentModel] = AgentModel.get_by_id(id = agent_id)
+        agent:Optional[AgentModel] = await AgentModel.get_by_id(agent_id)
         
+        prompt_kwargs = await get_kwargs_async("Main Agent", label=settings.ENVIRONMENT)
+
         if not agent:
             raise ValueError(f"Agent with id {agent_id} not found")
         
         return cls(
             agent=agent,
+            prompt_kwargs=prompt_kwargs,
             deps_type=deps_type,
             thread_id=thread_id,
             **base_agent_kwargs
-            )
+        )
 
     @staticmethod
     def get_knowledge_base_tool(agent:AgentModel) -> Tool:
@@ -229,7 +222,22 @@ class MainAgentFactory:
     
     @staticmethod
     def get_tool_calling_assistant(thread_id:str,agent_id:str) -> Tool:
-        async def tool_func(ctx:RunContext[Any],prompt:str,app:str,app_type:str,app_id:int,metadata:dict={}) -> str:
+        async def tool_func(ctx:RunContext[Any],prompt:str,app_id:int,metadata:dict={}) -> str:
+
+                agent_apps: List[Action] = ctx.deps.available_apps
+
+                for app in agent_apps:
+                    if app.app_id == app_id:
+                        app = app
+                        break
+                else:
+                    raise ModelRetry(
+                        f"App is currently not available"
+                    )
+
+                app_type = app.app_type
+                app_name = app.name
+                
                 phone_number_match = re.search(r"\b\s+(\d{11,12})\s+\b", prompt)
                 phone_number_in_prompt = phone_number_match.group(1) if phone_number_match else None
 
@@ -245,7 +253,7 @@ class MainAgentFactory:
                 deps = ToolAgentRequest(
                     entity_id=agent_id,
                     task=prompt,
-                    app_name=app,
+                    app_name=app_name,
                     app_type=app_type,
                     app_id=app_id,
                     thread_id=thread_id,
