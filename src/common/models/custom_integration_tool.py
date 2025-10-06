@@ -3,7 +3,8 @@ from typing import Dict, Optional
 from src.modules.custom_integration.pydantic_models.custom_app_create import IntegrationCreate
 import logfire
 from fastapi_cache.decorator import cache
-from src.common.cache_invalidation import generic_key_builder, CustomCoder
+from src.common.cache_helper import generic_key_builder, CustomCoder
+
 class CustomIntegrationTool(SupabaseModel):
     __table__ = 'custom_integration_tool'
     type: str

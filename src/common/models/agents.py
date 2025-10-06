@@ -1,6 +1,6 @@
 from src.common.model import SupabaseModel
 from fastapi_cache.decorator import cache
-from src.common.cache_invalidation import generic_key_builder, CustomCoder
+from src.common.cache_helper import generic_key_builder, CustomCoder
 
 class Agent(SupabaseModel):
     __table__ = "agents"

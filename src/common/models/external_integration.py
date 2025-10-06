@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from src.common.models.external_integration_tool import ExternalIntegrationTool
 from src.common.models.custom_integration_tool import CustomIntegrationTool
 from fastapi_cache.decorator import cache
-from src.common.cache_invalidation import generic_key_builder, CustomCoder
+from src.common.cache_helper import generic_key_builder, CustomCoder
 
 class IntegrationType(Enum):
     CUSTOM = "custom"
