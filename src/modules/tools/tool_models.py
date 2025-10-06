@@ -11,3 +11,7 @@ class GetGoogleSheetsHeaderRow(BaseModel):
     agent_id: str
     spreadsheet_id: str
     sheet_name: str
+
+class DeleteCache(BaseModel):
+    agent_id: str
+    app_name: str

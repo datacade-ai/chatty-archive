@@ -1,6 +1,6 @@
 from datetime import datetime
 from src.common.models.external_integration import Integration
-from src.agent.base.prompts import get_kwargs
+from src.agent.base.prompts import get_kwargs_async
 from src.settings import settings
 from src.common.models.external_integration import IntegrationType
 from jinja2 import Template
@@ -50,18 +50,19 @@ def format_tool_parameters(tools: list):
 
     return formatted_tools, tool_metadata
 
-def get_system_prompt(app_name: str, app_id: str,app_type:str,metadata:dict={}):
-    model_kwargs = get_kwargs("Tool Agent", label=settings.ENVIRONMENT)
+async def get_system_prompt(app_name: str, app_id: str,app_type:str,metadata:dict={}):
+    model_kwargs = await get_kwargs_async("Tool Agent", label=settings.ENVIRONMENT)
     system_prompt = model_kwargs.get("system_prompt")
 
     if app_type == IntegrationType.EXTERNAL.value:
-        guidelines = get_kwargs(app_name,label=settings.ENVIRONMENT)
+        
+        guidelines = await get_kwargs_async(app_name,label=settings.ENVIRONMENT)
         template = Template(guidelines.get("system_prompt"),trim_blocks=True,lstrip_blocks=True)
         guidelines = template.render(
             tool_list=metadata.get("available_tools")
         )
     else:
-        integration = Integration.get_app_integration_by_id(app_id)
+        integration = await Integration.get_app_integration_by_id(app_id)
         guidelines = integration.description
 
     formatted_prompt = system_prompt.format(
