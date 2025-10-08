@@ -43,7 +43,7 @@ async def execute_main_agent(input:Conversation):
             ]
         available_actions_string = AvailableActions(actions=available_actions)
     else:
-        available_actions = []
+        available_actions_string = AvailableActions(actions=[])
 
     deps = AgentDependencies(
         agent_id=input.agent_id,
