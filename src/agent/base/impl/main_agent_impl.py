@@ -30,20 +30,18 @@ async def execute_main_agent(input:Conversation):
 
     integrations = await Integration.get_active_integrations_by_entity_id(input.agent_id)
     
-    if integrations:
-        available_actions = [ 
-            Action(
-                name=integration.apps, 
-                app_type=integration.type, 
-                app_id=integration.id, 
-                description=integration.description,
-                external_integration_tool=integration.external_integration_tool,
-                custom_integration_tool=integration.custom_integration_tool
-                ) for integration in integrations 
-            ]
-        available_actions_string = AvailableActions(actions=available_actions)
-    else:
-        available_actions_string = AvailableActions(actions=[])
+
+    available_actions = [ 
+        Action(
+            name=integration.apps, 
+            app_type=integration.type, 
+            app_id=integration.id, 
+            description=integration.description,
+            external_integration_tool=integration.external_integration_tool,
+            custom_integration_tool=integration.custom_integration_tool
+            ) for integration in integrations 
+        ]
+    available_actions_string = AvailableActions(actions=available_actions)
 
     deps = AgentDependencies(
         agent_id=input.agent_id,
