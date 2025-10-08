@@ -3,7 +3,7 @@ from src.common.models.agents import Agent as AgentModel
 from typing import Optional,Any
 from pydantic_ai import RunContext, Tool
 from datetime import datetime
-from src.agent.base.prompts import get_kwargs, tool_doc_string
+from src.agent.base.prompts import tool_doc_string
 from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
@@ -232,7 +232,7 @@ class MainAgentFactory:
                         break
                 else:
                     raise ModelRetry(
-                        f"App is currently not available"
+                        "App is currently not available"
                     )
 
                 app_type = app.app_type
@@ -324,7 +324,7 @@ class MainAgentFactory:
 def clean_fallabck_models():
     provider = GoogleVertexProvider()
     model_1 = GeminiModel(
-        model_name="gemini-2.0-flash",
+        model_name="gemini-2.5-flash-lite",
         provider=provider
     )
 
