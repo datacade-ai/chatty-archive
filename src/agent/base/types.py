@@ -50,6 +50,7 @@ class AgentDependencies:
     agent: AgentModel = None
     metadata: dict = field(default_factory=dict)
     tools_used: List[ToolCall] = field(default_factory=list)
+    available_apps: Optional[List[Action]] = None
 
 class AgentResponse(BaseModel):
     agent_id: str
