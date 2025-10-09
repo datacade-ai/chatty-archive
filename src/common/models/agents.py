@@ -14,6 +14,7 @@ class Agent(SupabaseModel):
     tool_calling_assistant_enabled: bool = True
     audio_enabled: bool = True
     table_view_enabled: bool = True
+    json_data: dict
 
 
     @classmethod

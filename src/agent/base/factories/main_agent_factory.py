@@ -60,7 +60,8 @@ class MainAgentFactory:
             prompt_kwargs:dict,
             deps_type:type = None,
             thread_id:str = None,
-            **base_agent_kwargs
+            language:dict=None,
+            **base_agent_kwargs,
             ) -> None:
         tools = []
 
@@ -90,7 +91,11 @@ class MainAgentFactory:
             )
         
         fallback_model = get_fallback_model(agent.audio_enabled)
+        
+        respond = language.get("respond",[])
+        understand = language.get("understand",[])
 
+        base_agent_kwargs["instructions"] = f"You will **ONLY** speak in  these language(s) {respond} and understand these languages(s) {understand}. Regardless of the language the user uses you must strictly **ONLY** speak,{respond}, and understand, {understand}."
         self.agent = Agent(
             model=fallback_model,
             thread_id=thread_id,
@@ -149,6 +154,8 @@ class MainAgentFactory:
         
         prompt_kwargs = await get_kwargs_async("Main Agent", label=settings.ENVIRONMENT)
 
+        language = agent.json_data.get("language",None)
+
         if not agent:
             raise ValueError(f"Agent with id {agent_id} not found")
         
@@ -157,6 +164,7 @@ class MainAgentFactory:
             prompt_kwargs=prompt_kwargs,
             deps_type=deps_type,
             thread_id=thread_id,
+            language=language,
             **base_agent_kwargs
         )
 
