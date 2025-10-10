@@ -9,10 +9,7 @@ import aiohttp
 from src.common.models.conversations import Conversations
 from src.settings import settings
 from src.agent.base.impl.tool_agent_impl import ToolAgentRequest, execute_tool_agent
-from src.rag.boto.bedrock_agent_runtime import BedrockAgentRuntimeManager
-from mypy_boto3_bedrock_agent_runtime.type_defs import KnowledgeBaseRetrievalResultTypeDef
 from typing import List
-from src.agent.utils import get_response_from_chunks
 from jinja2 import Template
 from pydantic_ai.models.gemini import GeminiModel
 from pydantic_ai.providers.google_vertex import GoogleVertexProvider
@@ -26,6 +23,8 @@ from src.agent.base.prompts import clean_response_prompt
 from src.agent.base.types import TableView
 from src.agent.base.types import Action
 from src.agent.base.prompts import get_kwargs_async
+from src.rag.gcp.gcp_data_source import DiscoveryService
+from src.agent.utils import get_response_from_chunks
 
 def get_fallback_model(audio_enabled:bool):
     if audio_enabled:
@@ -171,26 +170,13 @@ class MainAgentFactory:
     @staticmethod
     def get_knowledge_base_tool(agent:AgentModel) -> Tool:
         async def tool_func(ctx:RunContext[Any],question:str) -> str:
-            retriever = BedrockAgentRuntimeManager(agent_id=ctx.deps.agent_id)
-            answer : List[KnowledgeBaseRetrievalResultTypeDef] = retriever.retrieve(question)
+            retriever = DiscoveryService()
+            answers : List[str] = retriever.get_summary(ctx.deps.agent_id,question)
             
-            if len(answer) == 0:
-                return "No results found"
-
-            chunks = []
-            sources = set()
-            
-            for a in answer:
-                chunks.append(a["content"]["text"])
-                sources.add(a["location"]["s3Location"]["uri"])
-
-            response = await get_response_from_chunks(chunks,question)
-            
-            ctx.deps.sources = list(sources)
-            ctx.deps.tools_used.append(ToolCall(name="knowledge_base", response=response,request=question))
+            response = await get_response_from_chunks(answers,question)
             
             return response
-        
+                    
         return Tool(
             name="knowledge_base",
             description="""Ask specific questions about the knowledge base.
