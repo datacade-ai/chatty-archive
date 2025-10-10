@@ -3,7 +3,6 @@ from src.rag.storage_manager import StorageManager
 from src.common.supabase_async_client import SupbasebaseAsyncClient
 from src.common.models.knowledge_bases import KnowledgeBaseCreate, KnowledgeBases
 from src.settings import settings
-from firecrawl.v2.types import WebhookConfig
 
 def get_firecrawl_app():
     try:
@@ -20,20 +19,19 @@ def sanitize_url_to_filename(url: str) -> str:
 
 def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id: str):
     app = get_firecrawl_app()
-
-    app.batch_scrape(
+    app.async_batch_scrape_urls(
         urls=urls,
         formats=["rawHtml"],
         only_main_content=True,
-        webhook = WebhookConfig(
-            url=f"{settings.FASTAPI_URL}/knowledge-base/firecrawl/webhook",
-            metadata= {
+        webhook = {
+            "url": f"{settings.FASTAPI_URL}/knowledge-base/firecrawl/webhook",
+            "metadata": {
                  "user_id": user_id,
                  "agent_id": agent_id,
                  "organization_id": organization_id
             },
-            events=["started", "page", "completed"]
-        )
+            "events": ["started", "page", "completed"]
+        }
     )
 
     for url in urls:
@@ -45,6 +43,7 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
             status="pending",
             agent_id=agent_id
         )
+        
         KnowledgeBases.save_knowledge_base(knowledge_base_object)
 
 async def process_scraped_page(user_id: str,agent_id:  str,data: list[dict],type: str):
