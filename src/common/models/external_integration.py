@@ -1,10 +1,13 @@
+from redis import cache
 from src.common.model import SupabaseModel
-from typing import Optional,List
+from typing import Optional,List,Any
 import logfire
 from enum import Enum
 from pydantic import BaseModel
 from src.common.models.external_integration_tool import ExternalIntegrationTool
 from src.common.models.custom_integration_tool import CustomIntegrationTool
+from fastapi_cache.decorator import cache
+from src.common.cache_helper import generic_key_builder, CustomCoder
 
 class IntegrationType(Enum):
     CUSTOM = "custom"
@@ -60,17 +63,22 @@ class Integration(SupabaseModel):
         return store
 
     @classmethod
-    def get_active_integrations_by_entity_id(cls, entity_id: str):
+    @cache(expire=300,coder=CustomCoder,key_builder=generic_key_builder)
+    async def get_active_integrations_by_entity_id(cls, entity_id: str):
         """Retrieve a store record by entity ID"""
         logfire.info(f"Retrieving store by entity ID: {entity_id}")
+        
         data = cls.find_by(
             '*,external_integration_tool(*,external_action!action_id(*)),custom_integration_tool(*)',
             agent_id=entity_id, 
             is_active=True
             )
+
         return data
 
+
     @classmethod
+    @cache(expire=300,coder=CustomCoder,key_builder=generic_key_builder)
     def get_app_integration_tools_by_app_name(cls, agent_id: str, app_name: str):
         """Retrieve external integration tools by app name"""
         return cls.find_one_by(
@@ -80,8 +88,10 @@ class Integration(SupabaseModel):
             apps=app_name
         )
 
+
     @classmethod
-    def get_app_integration_by_id(cls, id: int):
+    @cache(expire=300,coder=CustomCoder,key_builder=generic_key_builder)
+    async def get_app_integration_by_id(cls, id: int):
         """Retrieve external integration tools by app name"""
         return cls.find_one_by(
             id=id,

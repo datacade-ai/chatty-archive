@@ -2,6 +2,8 @@ from src.common.model import SupabaseModel
 from typing import Dict, Optional
 from src.modules.custom_integration.pydantic_models.custom_app_create import IntegrationCreate
 import logfire
+from fastapi_cache.decorator import cache
+from src.common.cache_helper import generic_key_builder, CustomCoder
 
 class CustomIntegrationTool(SupabaseModel):
     __table__ = 'custom_integration_tool'
@@ -58,6 +60,7 @@ class CustomIntegrationTool(SupabaseModel):
         return tool
 
     @classmethod
-    def get_active_tools_by_custom_integration_id(cls, custom_integration_id: int):
+    @cache(expire=300,coder=CustomCoder,key_builder=generic_key_builder)
+    async def get_active_tools_by_custom_integration_id(cls, custom_integration_id: int):
         tools = cls.find_by(custom_integration_id=custom_integration_id, is_active=True)
         return tools

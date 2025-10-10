@@ -40,7 +40,7 @@ class ToolAgentFactory:
 
     @classmethod
     async def create_for_custom_integrations(cls,app_id: int,metadata:dict={}):
-        tools = CustomIntegrationTool.get_active_tools_by_custom_integration_id(app_id)
+        tools = await CustomIntegrationTool.get_active_tools_by_custom_integration_id(app_id)
         tools = [cls.get_tool_callable(tool,metadata) for tool in tools]
         return cls(tools,metadata)
 
@@ -73,7 +73,7 @@ class ToolAgentFactory:
     @classmethod
     async def create_for_external_integrations(cls,entity_id: str,task:str,app_name:str,thread_id:str,external_metadata:dict={}):
         tools = []
-        integration = Integration.get_app_integration_tools_by_app_name(entity_id,app_name)
+        integration = await Integration.get_app_integration_tools_by_app_name(entity_id,app_name)
         tool_params = None
         
         metadata = integration.metadata or {}
