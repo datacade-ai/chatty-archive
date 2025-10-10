@@ -10,14 +10,13 @@ import logfire
 from tasks import save_longterm_memory
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 
-
 async def execute_main_agent(input:Conversation):
     query = await get_media_input(input.latest_user_message)
     is_structured_output = input.latest_user_message[0].channel in [ Channel.WIDGET,Channel.PLAYGROUND ]
     
     input.metadata["is_structured_output"] = is_structured_output
 
-    factory = MainAgentFactory.create_from_agent_id(
+    factory = await MainAgentFactory.create_from_agent_id(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
         deps_type=AgentDependencies,
@@ -28,29 +27,29 @@ async def execute_main_agent(input:Conversation):
 
     agent = factory.agent
     history = await agent.get_complete_history()
-    integrations = Integration.get_active_integrations_by_entity_id(input.agent_id)
+
+    integrations = await Integration.get_active_integrations_by_entity_id(input.agent_id)
     
-    if integrations:
-        available_actions = [ 
-            Action(
-                name=integration.apps, 
-                app_type=integration.type, 
-                app_id=integration.id, 
-                description=integration.description,
-                external_integration_tool=integration.external_integration_tool,
-                custom_integration_tool=integration.custom_integration_tool
-                ) for integration in integrations 
-            ]
-        available_actions = AvailableActions(actions=available_actions)
-    else:
-        available_actions = []
+
+    available_actions = [ 
+        Action(
+            name=integration.apps, 
+            app_type=integration.type, 
+            app_id=integration.id, 
+            description=integration.description,
+            external_integration_tool=integration.external_integration_tool,
+            custom_integration_tool=integration.custom_integration_tool
+            ) for integration in integrations 
+        ]
+    available_actions_string = AvailableActions(actions=available_actions)
 
     deps = AgentDependencies(
         agent_id=input.agent_id,
         thread_id=input.thread_id,
         past_conversation_summary=history.past_conversation_summary if history else "No past history",
         metadata=input.metadata,
-        available_actions=available_actions,
+        available_actions=available_actions_string,
+        available_apps=available_actions,
         agent=factory.agent_model,
         tools_used=[],
         memory_context="",

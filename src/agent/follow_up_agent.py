@@ -8,9 +8,12 @@ from src.agent.base.factories.main_agent_factory import clean_fallabck_models
 from src.agent.base.prompts import clean_response_prompt
 
 async def get_follow_up_message_for_conversation(conversation_id:str):
-    parsed_messages = await get_parsed_messages(conversation_id)
-    filtered_messages = parse(parsed_messages)
-    conversation_string = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in filtered_messages])
+    try:
+        parsed_messages = await get_parsed_messages(conversation_id)
+        filtered_messages = parse(parsed_messages)
+        conversation_string = "\n".join([f"{m.get('role')}: {m.get('content')}" for m in filtered_messages])
+    except Exception as _:
+        conversation_string = "user: Hello."
 
     agent = get_agent()
 
