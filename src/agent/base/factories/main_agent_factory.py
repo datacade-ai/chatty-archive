@@ -123,8 +123,7 @@ class MainAgentFactory:
 
                 cleaner_agent = Agent(
                     model=clean_fallabck_models(),
-                    system_prompt=clean_response_prompt,
-                    output_type=ValidResponse
+                    system_prompt=clean_response_prompt
                 )
                 prompt_cleaning = f"""Here is the outgoing message that you have to inspect:
                 
@@ -135,9 +134,9 @@ class MainAgentFactory:
 
                 cleaned_agent_response = await cleaner_agent.run(prompt_cleaning)
 
-                if not cleaned_agent_response.output.is_valid:
+                if not cleaned_agent_response.output.lower() == "valid":
                     raise ModelRetry(
-                        cleaned_agent_response.output.instructions
+                        cleaned_agent_response.output
                     )
 
                 return output
