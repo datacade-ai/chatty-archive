@@ -4,7 +4,7 @@ from typing import Optional,Any
 from pydantic_ai import RunContext, Tool
 from datetime import datetime
 from src.agent.base.prompts import tool_doc_string
-from src.agent.base.types import ToolCall
+from src.agent.base.types import ToolCall, ValidResponse
 import aiohttp
 from src.common.models.conversations import Conversations
 from src.settings import settings
@@ -116,13 +116,15 @@ class MainAgentFactory:
                 main_prompt=agent.main_prompt if agent.main_prompt else "",
                 current_date_time=datetime.now().strftime("%Y-%m-%d %H:%M"),
             )
-        
+
         @self.agent.output_validator
         async def output_validator(ctx:RunContext[Any],output:Any) -> bool:
             if isinstance(output,str) and output != "":
+
                 cleaner_agent = Agent(
                     model=clean_fallabck_models(),
-                    system_prompt=clean_response_prompt
+                    system_prompt=clean_response_prompt,
+                    output_type=ValidResponse
                 )
                 prompt_cleaning = f"""Here is the outgoing message that you have to inspect:
                 
@@ -130,15 +132,21 @@ class MainAgentFactory:
                 {output}
                 </outgoing_message>
                 """
+
                 cleaned_agent_response = await cleaner_agent.run(prompt_cleaning)
+
+                if not cleaned_agent_response.output.is_valid:
+                    raise ModelRetry(
+                        cleaned_agent_response.output.instructions
+                    )
+
+                return output
             elif output == "":
                 raise ModelRetry(
                     "You gave an empty response. Please give a proper response. Do not apoligize or repeat just continue the conversation."
                 )
             else:
                 return output
-
-            return cleaned_agent_response.output
 
     @classmethod
     async def create_from_agent_id(

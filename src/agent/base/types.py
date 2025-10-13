@@ -96,3 +96,7 @@ class TableView(BaseModel):
     Use this for ALL structured responses, not markdown tables. 
     For TABLE outputs: each row = one item with multiple attributes."
     """)
+
+class ValidResponse(BaseModel):
+    is_valid: bool = Field(description="True if the response is valid, False otherwise")
+    instructions: Optional[str] = Field(description="Instruct the AI on how to fix the response and retry")
