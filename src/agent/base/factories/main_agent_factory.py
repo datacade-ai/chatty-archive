@@ -179,6 +179,11 @@ class MainAgentFactory:
         async def tool_func(ctx:RunContext[Any],question:str) -> str:
             retriever = DiscoveryService()
             answers : List[str] = retriever.get_summary(ctx.deps.agent_id,question)
+
+            if len(answers) == 0:
+                raise ModelRetry(
+                    "No answers found in the knowledge base. call the tool again with a different query with same intent"
+                )
             
             response = await get_response_from_chunks(answers,question)
             
