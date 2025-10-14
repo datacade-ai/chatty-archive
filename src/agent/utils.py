@@ -2,10 +2,13 @@ from typing import List
 from pydantic_ai.messages import ModelMessage
 from src.models.message_history import MessagesHistory
 from pydantic_ai import Agent
-from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT
+from src.agent.base.prompts import SUMMARIZE_PROMPT, RAG_RESPONSE_PROMPT, QUERY_REWRITING_PROMPT
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai.providers.google_vertex import GoogleVertexProvider
 from pydantic_ai.models.gemini import GeminiModel
+from pydantic_ai.models.openai import OpenAIModel
+from pydantic_ai.providers.grok import GrokProvider
+from src.settings import settings
 
 def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
     clean_messages = []
@@ -113,5 +116,21 @@ async def get_response_from_chunks(contexts: List[str],user_query:str) -> str:
     user_prompt = user_prompt_template.format(contexts="\n".join(contexts), user_query=user_query)
 
     result = await agent.run(user_prompt)
+    
+    return result.output
+
+
+async def re_write_query(query:str) -> str:
+    model = OpenAIModel(
+        'grok-4-fast-reasoning',
+        provider=GrokProvider(api_key=settings.GROK_API_KEY),
+    )
+
+    agent = Agent(
+        model=model,
+        system_prompt=QUERY_REWRITING_PROMPT
+    )
+
+    result = await agent.run(query)
     
     return result.output
