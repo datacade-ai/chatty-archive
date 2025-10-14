@@ -1,12 +1,12 @@
-from src.rag.boto.s3_manager import S3Manager
 import hashlib
 from fastapi import UploadFile
 from typing import BinaryIO
 import json
+from src.rag.gcp.gcp_bucket import GCSManager
 
 class StorageManager:
     def __init__(self,agent_id: str):
-        self.s3_manager = S3Manager()
+        self.gcs_manager = GCSManager()
         self.agent_id = agent_id
 
     def hash_file(self, file: BinaryIO):
@@ -29,21 +29,18 @@ class StorageManager:
         key = self.create_key(file)
         content = file.file.read() 
         file.file.seek(0)  
-        self.s3_manager.upload_file(content, key)
-        self.upload_metadata_file(key)
+        self.gcs_manager.upload_file(content, key)
         return key
 
     def upload_bytes(self, file_bytes: bytes, filename: str):
-        self.s3_manager.upload_file(file_bytes, filename)
-        self.upload_metadata_file(filename)
+        self.gcs_manager.upload_file(file_bytes, filename)
         return filename
     
     def delete_file(self, key: str):
-        self.s3_manager.delete_file(f"{key}.metadata.json")
-        return self.s3_manager.delete_file(key)
+        return self.gcs_manager.delete_file(key)
     
     def list_files(self):
-        return self.s3_manager.list_files(self.agent_id)
+        return self.gcs_manager.list_files(self.agent_id)
 
     def upload_metadata_file(self, filename: str):
         metadata = {
@@ -53,7 +50,5 @@ class StorageManager:
         }
         metadata_bytes = json.dumps(metadata).encode("utf-8")
         key = f"{filename}.metadata.json"
-        self.s3_manager.upload_file(metadata_bytes, key)
+        self.gcs_manager.upload_file(metadata_bytes, key)
         return key
-
-    

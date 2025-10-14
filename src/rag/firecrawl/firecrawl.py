@@ -19,7 +19,7 @@ def sanitize_url_to_filename(url: str) -> str:
 
 def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id: str):
     app = get_firecrawl_app()
-    response = app.async_batch_scrape_urls(
+    app.async_batch_scrape_urls(
         urls=urls,
         formats=["rawHtml"],
         only_main_content=True,
@@ -34,8 +34,6 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
         }
     )
 
-    print("firecrawl response...",response)
-
     for url in urls:
         filename = sanitize_url_to_filename(url)
         knowledge_base_object = KnowledgeBaseCreate(
@@ -45,8 +43,8 @@ def scrape_batch_urls(urls: List[str],user_id: str,organization_id: str,agent_id
             status="pending",
             agent_id=agent_id
         )
+        
         KnowledgeBases.save_knowledge_base(knowledge_base_object)
-
 
 async def process_scraped_page(user_id: str,agent_id:  str,data: list[dict],type: str):
 
