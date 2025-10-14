@@ -4,7 +4,7 @@ from typing import Optional,Any
 from pydantic_ai import RunContext, Tool
 from datetime import datetime
 from src.agent.base.prompts import tool_doc_string
-from src.agent.base.types import ToolCall, ValidResponse
+from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
 from src.settings import settings
