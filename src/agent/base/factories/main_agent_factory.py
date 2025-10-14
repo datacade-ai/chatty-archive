@@ -24,7 +24,7 @@ from src.agent.base.types import TableView
 from src.agent.base.types import Action
 from src.agent.base.prompts import get_kwargs_async
 from src.rag.gcp.gcp_data_source import DiscoveryService
-from src.agent.utils import get_response_from_chunks
+from src.agent.utils import get_response_from_chunks, re_write_query
 
 def get_fallback_model(audio_enabled:bool):
     if audio_enabled:
@@ -178,13 +178,13 @@ class MainAgentFactory:
     def get_knowledge_base_tool(agent:AgentModel) -> Tool:
         async def tool_func(ctx:RunContext[Any],question:str) -> str:
             retriever = DiscoveryService()
-            answers : List[str] = retriever.get_summary(ctx.deps.agent_id,question)
+    
+            for i in range(3):
+                answers : List[str] = retriever.get_summary(ctx.deps.agent_id,question)
+                if len(answers) > 0:
+                    break
+                question = await re_write_query(question)
 
-            if len(answers) == 0:
-                raise ModelRetry(
-                    "No answers found in the knowledge base. call the tool again with a different query with same intent"
-                )
-            
             response = await get_response_from_chunks(answers,question)
             
             return response
