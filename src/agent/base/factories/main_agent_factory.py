@@ -4,7 +4,7 @@ from typing import Optional,Any
 from pydantic_ai import RunContext, Tool
 from datetime import datetime
 from src.agent.base.prompts import tool_doc_string
-from src.agent.base.types import ToolCall, ValidResponse
+from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
 from src.settings import settings
@@ -94,7 +94,19 @@ class MainAgentFactory:
         respond = language.get("respond",[])
         understand = language.get("understand",[])
 
-        base_agent_kwargs["instructions"] = f"You will **ONLY** speak in  these language(s) {respond} and understand these languages(s) {understand}. Regardless of the language the user uses you must strictly **ONLY** speak,{respond}, and understand, {understand}."
+        base_agent_kwargs["instructions"] = f"""
+## LANGUAGE CONSTRAINT (NON-NEGOTIABLE)
+You must *respond only in {respond}*. 
+You may *understand* {understand}, but regardless of input language, 
+your *entire response* (including confirmations, explanations, and examples) 
+must be written exclusively in {respond}.
+
+If the user writes in any other language, you will still respond in {respond}, 
+without apologizing, translating, or mixing languages.  
+Never include any text outside {respond}.
+
+If you ever start generating text in another language, immediately stop and restart your reply entirely in {respond}.
+"""
         self.agent = Agent(
             model=fallback_model,
             thread_id=thread_id,
@@ -123,7 +135,7 @@ class MainAgentFactory:
 
                 cleaner_agent = Agent(
                     model=clean_fallabck_models(),
-                    system_prompt=clean_response_prompt
+                    system_prompt=clean_response_prompt.format(respond=respond)
                 )
                 prompt_cleaning = f"""Here is the outgoing message that you have to inspect:
                 
