@@ -4,7 +4,7 @@ from typing import Optional,Any
 from pydantic_ai import RunContext, Tool
 from datetime import datetime
 from src.agent.base.prompts import tool_doc_string
-from src.agent.base.types import ToolCall, ValidResponse
+from src.agent.base.types import ToolCall
 import aiohttp
 from src.common.models.conversations import Conversations
 from src.settings import settings
@@ -24,7 +24,9 @@ from src.agent.base.types import TableView
 from src.agent.base.types import Action
 from src.agent.base.prompts import get_kwargs_async
 from src.rag.gcp.gcp_data_source import DiscoveryService
-from src.agent.utils import get_response_from_chunks, re_write_query
+from src.agent.utils import get_response_from_chunks
+from pydantic_ai.messages import ModelRequest, SystemPromptPart
+from src.agent.base.prompts import LAST_RAG_PROMPT
 
 def get_fallback_model(audio_enabled:bool):
     if audio_enabled:
@@ -177,17 +179,25 @@ class MainAgentFactory:
     @staticmethod
     def get_knowledge_base_tool(agent:AgentModel) -> Tool:
         async def tool_func(ctx:RunContext[Any],question:str) -> str:
+            num_tries = 3
             retriever = DiscoveryService()
+            original_question = question
+            message_history = []
     
-            for i in range(3):
-                answers : List[str] = retriever.get_summary(ctx.deps.agent_id,question)
-                if len(answers) > 0:
-                    break
-                question = await re_write_query(question)
+            for i in range(num_tries):
+                answers: List[str] = retriever.get_summary(agent.id, question)
+                response = await get_response_from_chunks(answers, original_question, message_history)
 
-            response = await get_response_from_chunks(answers,question)
-            
-            return response
+                if response.output.answer:
+                    return response.output.answer
+    
+                question = response.output.query
+                message_history=response.new_messages()
+
+                if i==num_tries-1:
+                    LAST_RAG_PROMPT_TEMPLATE = LAST_RAG_PROMPT.format(query=original_question)
+                    message_history.append(ModelRequest(parts=[SystemPromptPart(content=LAST_RAG_PROMPT_TEMPLATE)]))
+
                     
         return Tool(
             name="knowledge_base",
