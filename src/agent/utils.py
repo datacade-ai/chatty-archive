@@ -1,4 +1,5 @@
-from typing import List
+from typing import List, Optional
+from typing_extensions import Self
 from pydantic_ai.messages import ModelMessage
 from src.models.message_history import MessagesHistory
 from pydantic_ai import Agent
@@ -9,6 +10,18 @@ from pydantic_ai.models.gemini import GeminiModel
 from pydantic_ai.models.openai import OpenAIModel
 from pydantic_ai.providers.grok import GrokProvider
 from src.settings import settings
+from pydantic import BaseModel, Field, model_validator
+
+class StructuredOutput(BaseModel):
+  query:Optional[str]=Field(None,description="the new query to refetch the contexts")
+  answer:Optional[str]=Field(None,description="answer from the contexts")
+
+  @model_validator(mode='after')
+  def check_passwords_match(self) -> Self:
+      if self.query and self.answer:
+          raise ValueError('you cant send both query and answer')
+      return self
+
 
 def parse(messages_history: List[ModelMessage],return_bin_data=False) -> dict:
     clean_messages = []
@@ -90,34 +103,32 @@ async def summarize_and_save_thread(conversation_id:str):
     
     return {"summary":result.output}
 
-async def get_response_from_chunks(contexts: List[str],user_query:str) -> str:
+async def get_response_from_chunks(contexts: List[str],user_query:str,old_messages=[]) -> str:
     provider = GoogleVertexProvider()
     model = GeminiModel(
         model_name="gemini-2.5-flash",
         provider=provider
     )
+
+    RAG_RESPONSE_PROMPT_TEMPLATE = RAG_RESPONSE_PROMPT.format(query=user_query)
+
     agent = Agent(
         model=model,
-        system_prompt=RAG_RESPONSE_PROMPT
+        system_prompt=RAG_RESPONSE_PROMPT_TEMPLATE,
+        output_type=StructuredOutput,
     )
 
     user_prompt_template = """Here is some additional context:
     <context>
     {contexts}
     </context>
-
-    Please provide an answer to this user query:
-    <query>
-    {user_query}
-    </query>
-
-    The response should be specific and use statistics or numbers when possible."""
+    """
 
     user_prompt = user_prompt_template.format(contexts="\n".join(contexts), user_query=user_query)
 
-    result = await agent.run(user_prompt)
+    result = await agent.run(user_prompt,message_history=old_messages)
     
-    return result.output
+    return result
 
 
 async def re_write_query(query:str) -> str:
